@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=22";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=23";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -85,7 +85,8 @@ const MOTION = {
   panUp: k => ({ s: 1.14, dy: 60 - 120 * k }),
   tilt: k => ({ s: 1.12 + .04 * k, rot: (-1.2 + 2.4 * k) * DEG }),
   punch: k => ({ s: 1.06 + .22 * (1 - E.expo(k * 2.5)) + .04 * k }),
-  sway: k => ({ s: 1.02 + .04 * k, rot: Math.sin(k * Math.PI * 2) * 2.2 * DEG })
+  sway: k => ({ s: 1.02 + .04 * k, rot: Math.sin(k * Math.PI * 2) * 2.2 * DEG }),
+  velocity: k => ({ s: 1.04 }) // rampa de velocidad al ritmo: se completa en renderSeg
 };
 
 // ---------- textos animados ----------
@@ -249,6 +250,7 @@ export async function buildReel(srcs, opts = {}) {
   const LA = mk(W, H), LB2 = mk(W, H), la = LA.getContext("2d"), lb = LB2.getContext("2d");
   const MID = mk(270, 480), SM = mk(68, 120), mx = MID.getContext("2d"), sx = SM.getContext("2d");
   for (const c of [ctx, la, lb, mx, sx]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; }
+  const ZB = mk(540, 960), zbx = ZB.getContext("2d"); // copia reducida para el desenfoque de zoom
   const blurOf = src => { mx.drawImage(src, 0, 0, 270, 480); sx.drawImage(MID, 0, 0, 68, 120); return SM; };
 
   // Precalculados: viñeta, grano, partículas
@@ -349,9 +351,37 @@ export async function buildReel(srcs, opts = {}) {
     if (dj) animText(x, dj, W / 2, H * .82, { font: tpl.fonts.script, size: 64, color: C.text, style: "fadeup", t: lt - 3 * SPB });
     if (handle) animText(x, handle, W / 2, H * .82 + 64, { font: "600 {s}px Archivo", size: 34, color: onBg ? C.text : C.soft, style: "fadeup", t: lt - 3 * SPB - .2 });
   }
+  // Texto "kinetic" (tipo CapCut): cada palabra entra de golpe en un pulso y la palabra que suena va resaltada
+  function drawKinetic(x, cap, lt, dur, font, y0) {
+    if (lt < 0) return;
+    const str = T.upper ? cap.toUpperCase() : cap;
+    const { size, lines } = wrapFit(x, str, font, W - 140, T.size, 2, 60);
+    x.save(); x.font = fnt(font, size); x.textBaseline = "alphabetic"; x.textAlign = "left"; x.lineJoin = "round";
+    const sp = x.measureText(" ").width, words = [];
+    lines.forEach((ln, li) => {
+      const ws = ln.split(" "), widths = ws.map(w => x.measureText(w).width);
+      let px = W / 2 - (widths.reduce((a, b) => a + b, 0) + sp * (ws.length - 1)) / 2;
+      ws.forEach((w, wi) => { words.push({ w, x: px, wd: widths[wi], li }); px += widths[wi] + sp; });
+    });
+    const n = words.length, step = Math.min(SPB, Math.max(.12, (dur - .35) / n));
+    const top = y0 - (lines.length - 1) * size * .55, outQ = clamp((lt - (dur - .16)) / .16);
+    const curI = Math.min(n - 1, Math.floor(lt / step));
+    words.forEach((o, i) => {
+      const wt = lt - i * step; if (wt < 0) return;
+      const sc = 1 + .55 * (1 - E.out(wt / .16)), y = top + o.li * size * 1.06, cx = o.x + o.wd / 2, cy = y - size * .35;
+      x.save(); x.globalAlpha = clamp(wt / .05) * (1 - outQ);
+      x.translate(cx, cy - outQ * 40); x.scale(sc, sc); x.translate(-cx, -cy);
+      if (T.stroke) { x.lineWidth = T.stroke; x.strokeStyle = T.strokeColor || "#000"; x.strokeText(o.w, o.x, y); }
+      x.shadowColor = T.glow || "transparent"; x.shadowBlur = 24;
+      x.fillStyle = i === curI ? C.accent : col(T.color); x.fillText(o.w, o.x, y);
+      x.restore();
+    });
+    x.restore();
+  }
   function drawCaption(x, s, lt) {
     const cap = CAPS[s.i % CAPS.length]; if (!cap) return;
     const dur = s.t1 - s.t0, font = tpl.fonts[T.font] || T.font, maxW = W - 140, y0 = H * (T.y || .8);
+    if (T.style === "kinetic") return drawKinetic(x, cap, lt, dur, font, y0);
     const base = { font, color: col(T.color), style: T.style, glow: T.glow, r: Rf, accent: C.accent, accent2: C.accent2, stroke: T.stroke, strokeColor: T.strokeColor };
     if (T.byBeat) {
       const { size: sz, lines } = wrapFit(x, T.upper ? cap.toUpperCase() : cap, font, maxW, T.size, 2, 60);
@@ -389,17 +419,25 @@ export async function buildReel(srcs, opts = {}) {
   function renderSeg(x, s, t) {
     const lt = t - s.t0, dur = s.t1 - s.t0, k = clamp(lt / dur, -.3, 1.3), Pp = P[s.img];
     const m = { s: 1, dx: 0, dy: 0, rot: 0, ...MOTION[s.motion](k) };
-    let rgbA = 0;
+    let rgbA = 0, zb = 0;
     if (s.kind === "photo" && lt >= 0 && lt < dur) {
       const lbt = lt / SPB, tb = (lbt - Math.floor(lbt)) * SPB, env = Math.exp(-tb * 9);
       if (A.punch) m.s *= 1 + A.punch * env;
       if (A.shake) { m.dx += (Rf() - .5) * 2 * A.shake * env; m.dy += (Rf() - .5) * 2 * A.shake * env; }
       if (A.rgb) rgbA = A.rgb * env;
       if (A.jump) m.dy -= A.jump * Math.sin(Math.PI * clamp(tb / (SPB * .45)));
+      if (s.motion === "velocity") { // acelera de golpe en cada pulso y frena (rampa de velocidad)
+        const fb = lbt - Math.floor(lbt); m.s = 1.04 + .05 * (Math.floor(lbt) + E.expo(fb * 1.7)); zb = Math.max(zb, .045 * Math.exp(-tb * 10));
+      }
+      if (A.zoomBlur) zb = Math.max(zb, A.zoomBlur * env);
     }
     x.save();
     x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
     if (tpl.layout === "polaroid") drawPolaroid(x, s, Pp, m, lt, k, t); else drawFull(x, s, Pp, m, rgbA, lt);
+    if (zb > .006) { // desenfoque de zoom (ecos de la propia imagen hacia afuera)
+      zbx.drawImage(x.canvas, 0, 0, ZB.width, ZB.height); // copia fija: los ecos no se acumulan
+      x.save(); for (let i = 1; i <= 3; i++) { const sc = 1 + zb * i; x.globalAlpha = .2 / i; x.drawImage(ZB, W / 2 - W * sc / 2, H / 2 - H * sc / 2, W * sc, H * sc); } x.restore();
+    }
     if (s.kind === "intro") drawIntro(x, lt);
     else if (s.kind === "outro") drawOutro(x, lt);
     else if (tpl.layout !== "polaroid") drawCaption(x, s, lt);
@@ -466,6 +504,35 @@ export async function buildReel(srcs, opts = {}) {
     pop: (x, a, b, p, d) => {
       x.drawImage(a, 0, 0); x.fillStyle = `rgba(0,0,0,${.35 * clamp(p * 2)})`; x.fillRect(0, 0, W, H);
       if (p > 0) scaled(x, b, Math.max(.001, E.back(p)), (1 - E.out(p)) * -14 * DEG * d.dir, clamp(p * 4));
+    },
+    // cubo 3D: la foto gira como la cara de un cubo
+    cube: (x, a, b, p, d) => {
+      const e = E.inOut(p), S = 1 - .14 * Math.sin(Math.PI * p), wa = W * (1 - e), wb = W - wa, L = d.dir > 0;
+      x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
+      x.save(); x.translate(W / 2, H / 2); x.scale(S, S); x.translate(-W / 2, -H / 2);
+      const ax = L ? 0 : wb, bx = L ? wa : 0;
+      if (wa > 1) { x.drawImage(a, ax, 0, wa, H); x.fillStyle = `rgba(0,0,0,${.65 * e})`; x.fillRect(ax, 0, wa, H); }
+      if (wb > 1) { x.drawImage(b, bx, 0, wb, H); x.fillStyle = `rgba(0,0,0,${.65 * (1 - e)})`; x.fillRect(bx, 0, wb, H); }
+      x.restore();
+    },
+    // corte en diagonal con una línea de luz
+    slash: (x, a, b, p, d) => {
+      const e = E.inOut(p), ang = 20 * DEG * d.dir, big = Math.hypot(W, H), edge = lerp(-big / 2, big / 2, e);
+      x.drawImage(a, -e * 90 * d.dir, 0);
+      x.save(); x.translate(W / 2, H / 2); x.rotate(ang); x.beginPath(); x.rect(-big, -big, big + edge, 2 * big); x.clip(); x.rotate(-ang);
+      const s2 = 1.15 - .15 * e; x.scale(s2, s2); x.drawImage(b, -W / 2, -H / 2); x.restore();
+      x.save(); x.translate(W / 2, H / 2); x.rotate(ang); x.globalAlpha = Math.sin(Math.PI * p); x.fillStyle = "#fff"; x.shadowColor = C.accent; x.shadowBlur = 50; x.fillRect(edge - 7, -big, 14, 2 * big); x.restore();
+    },
+    // la foto se parte en dos (arriba y abajo) y deja ver la siguiente
+    split: (x, a, b, p) => {
+      const e = E.in(clamp(p * 1.15)); scaled(x, b, 1.3 - .3 * E.out(p));
+      x.drawImage(a, 0, 0, W, H / 2, 0, -e * H / 2, W, H / 2); x.drawImage(a, 0, H / 2, W, H / 2, 0, H / 2 + e * H / 2, W, H / 2);
+      if (e > 0 && e < 1) { x.fillStyle = C.accent; x.fillRect(0, H / 2 - e * H / 2 - 5, W, 5); x.fillRect(0, H / 2 + e * H / 2, W, 5); }
+    },
+    // destello blanco con empujón de zoom
+    flash: (x, a, b, p) => {
+      const q = 1 - Math.abs(2 * p - 1); scaled(x, p < .5 ? a : b, 1 + .1 * q);
+      x.fillStyle = `rgba(255,255,255,${Math.pow(q, 1.4)})`; x.fillRect(0, 0, W, H);
     },
     blur: (x, a, b, p) => {
       TR.fade(x, a, b, p); const k = Math.sin(Math.PI * p);

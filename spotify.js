@@ -1,6 +1,6 @@
 // Conexión con Spotify (solo para el panel del DJ).
 // Usa el flujo PKCE: no necesita contraseña ni "client secret"; solo el Client ID de tu app de Spotify.
-import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=22";
+import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=23";
 
 const K = "ptc-sp";                       // tokens guardados en este navegador
 const KV = "ptc-sp-verifier";

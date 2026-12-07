@@ -7,13 +7,16 @@
 //  pattern      tiempos que dura cada foto (se repite en ciclo), ej. [4, 2, 2]
 //  transBeats   duración de cada transición, en tiempos
 //  layout       "full" (foto a pantalla completa) o "polaroid" (foto en tarjeta sobre fondo de color)
-//  motions      movimiento de cámara de cada foto: zoomIn, zoomOut, panL, panR, panUp, tilt, punch, sway
-//  transitions  entre fotos: fade, whip, zoom, spin, iris, bars, leak, glitch, slideUp, slideL, pop, blur
+//  motions      movimiento de cámara de cada foto: zoomIn, zoomOut, panL, panR, panUp, tilt, punch, sway,
+//               velocity (acelera de golpe en cada pulso y frena, con desenfoque de zoom)
+//  transitions  entre fotos: fade, whip, zoom, spin, iris, bars, leak, glitch, slideUp, slideL, pop, blur,
+//               cube (cubo 3D), slash (corte diagonal con luz), split (se parte en dos), flash (destello blanco)
 //  accents      efectos en cada golpe: punch (zoom), shake (temblor px), rgb (separación de color px),
-//               jump (salto px), flashOnCut (destello blanco al cortar, 0..1)
+//               jump (salto px), flashOnCut (destello blanco al cortar, 0..1), zoomBlur (desenfoque de zoom, 0..0.1)
 //  overlays     capas encima: sparks, leaks, vignette, grain, eq, confetti, bokeh, letterbox, goldFrame
 //  grade        corrección de color de las fotos: contrast, sat, warm, lift
-//  text         estilo de títulos (rise, pop, stamp, glitch, fadeup) y frases que salen con cada foto
+//  text         estilo de títulos (rise, pop, stamp, glitch, fadeup) y frases que salen con cada foto;
+//               "kinetic" = palabra por palabra al ritmo, con la palabra actual resaltada
 
 export const TEMPLATES = [
   {
@@ -34,15 +37,32 @@ export const TEMPLATES = [
     outro: ["¡Gracias", "por venir!"]
   },
   {
+    id: "viral", name: "Viral", tag: "Tendencia", emoji: "🔥",
+    bpm: 120, introBeats: 6, outroBeats: 8, pattern: [4, 4, 2, 2, 4], transBeats: 0.75,
+    layout: "full",
+    colors: { bg: "#000000", bg2: "#1a0010", text: "#ffffff", accent: "#ffe600", accent2: "#ff2e63", soft: "#d6d6d6" },
+    fonts: { title: "900 {s}px Archivo", body: "800 {s}px Archivo", script: "italic 700 {s}px 'Playfair Display'" },
+    grade: { contrast: 1.15, sat: 1.12, warm: 0.02 },
+    motions: ["velocity", "velocity", "punch", "velocity", "zoomOut"],
+    transitions: ["cube", "slash", "flash", "split", "cube", "zoom", "slash"],
+    accents: { punch: 0.05, shake: 10, rgb: 10, zoomBlur: 0.035, flashOnCut: 0.3 },
+    overlays: ["grain", "vignette"],
+    text: {
+      intro: "stamp", style: "kinetic", font: "title", size: 150, y: 0.74, stroke: 12, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)", upper: true,
+      caps: ["Esta noche", "es nuestra", "Todos", "a bailar", "Que no", "pare", "La mejor", "fiesta 🔥"]
+    },
+    outro: ["¡Gracias", "por venir!"]
+  },
+  {
     id: "club", name: "Club energía", tag: "Energético", emoji: "⚡",
     bpm: 124, introBeats: 8, outroBeats: 8, pattern: [4, 2, 2, 4], transBeats: 0.5,
     layout: "full",
     colors: { bg: "#050508", bg2: "#12001a", text: "#ffffff", accent: "#00e5ff", accent2: "#ff2bd6", soft: "#b9c3d6" },
     fonts: { title: "800 {s}px Archivo", body: "800 {s}px Archivo", script: "800 {s}px Archivo" },
     grade: { contrast: 1.18, sat: 1.15, warm: -0.03 },
-    motions: ["punch", "zoomIn", "panL", "punch", "panR"],
-    transitions: ["glitch", "whip", "zoom", "spin", "whip", "glitch"],
-    accents: { punch: 0.07, shake: 18, rgb: 16, flashOnCut: 0.4 },
+    motions: ["punch", "velocity", "panL", "punch", "velocity"],
+    transitions: ["glitch", "whip", "cube", "zoom", "slash", "spin"],
+    accents: { punch: 0.07, shake: 18, rgb: 16, zoomBlur: 0.025, flashOnCut: 0.4 },
     overlays: ["grain", "eq", "vignette"],
     text: {
       intro: "glitch", style: "stamp", font: "title", size: 190, y: 0.62, stroke: 10, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true, upper: true,

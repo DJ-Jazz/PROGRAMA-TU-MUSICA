@@ -94,11 +94,11 @@ dialog label input{margin-top:4px}
 .reel .rn{font-weight:700}
 .reel button{min-height:40px;font-size:14px}
 .fine{font-size:12px;color:var(--mute);margin:10px 0 0}
-.tplpick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.tplpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}
 .tplpick button{display:grid;gap:4px;padding:6px 6px 10px;border-radius:14px;background:#121110;border:1px solid var(--line);color:var(--ink);min-height:0;text-align:center;font-weight:700}
 .tplpick button:hover,.tplpick button:focus-visible{border-color:var(--coral)}
 .tplpick .th{display:block;width:100%;height:auto;margin:0;aspect-ratio:3/4;border-radius:10px;object-fit:cover;object-position:50% 45%;background:#222}
-.tplpick .tn{font-size:15px}.tplpick .tt{font-size:12px;color:var(--mute);font-weight:600}
+.tplpick .tn{font-size:13px;line-height:1.15}.tplpick .tt{font-size:11px;color:var(--mute);font-weight:600}
 .reeldlg video{display:block;width:100%;max-height:60vh;border-radius:12px;background:#000;margin:8px 0}
 .bar2{height:8px;border-radius:99px;background:#2a2620;overflow:hidden;margin:6px 0 4px}
 .bar2 i{display:block;height:100%;width:0;background:var(--coral);transition:width .2s}
