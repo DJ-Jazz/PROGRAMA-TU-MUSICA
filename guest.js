@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=21";
-import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=21";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=22";
+import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=22";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -253,12 +253,15 @@ function renderReels() {
 onSnapshot(doc(db, "settings", "reels"), s => { approved = (s.exists() && s.data().ids) || []; renderReels(); }, () => {});
 $("phprog").textContent = "Cargando reels…"; // hasta que lleguen los datos (evita mostrar un conteo falso)
 
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const canShareFile = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch { return false; } };
 // Ver un reel: primero se elige el estilo (con miniaturas hechas con la primera foto), luego se arma el video
 let reelFile = null, reelK = 0, reelSrcs = [], reelBusy = false, thumbs = {};
 // Mensaje del reel N (config.js → REEL_MESSAGES), repartido entre las fotos con la barra |
 const reelCaptions = k => { const m = (REEL_MESSAGES || [])[(k - 1) % Math.max(1, (REEL_MESSAGES || []).length)]; return m ? m.split("|").map(t => t.trim()).filter(Boolean) : null; };
 const reelOpts = id => ({
-  template: id, title: EVENT_NAME.split(" - ")[0], subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
+  template: id, title: EVENT_NAME.split(" - ")[0], subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes
+  reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
   captions: reelCaptions(reelK),
   audio: (REEL_AUDIO || {})[id]
 });
@@ -298,15 +301,21 @@ async function buildChosenReel(id) {
   try {
     const { blob, ext } = await makeReel(reelSrcs, { ...reelOpts(id), onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; } });
     const url = URL.createObjectURL(blob);
-    reelFile = new File([blob], `reel-${reelK}-${id}.${ext}`, { type: blob.type });
+    // Tipo limpio (sin ";codecs=..."): si no, el iPhone no deja compartir el archivo
+    reelFile = new File([blob], `reel-${reelK}-${id}.${ext}`, { type: ext === "mp4" ? "video/mp4" : "video/webm" });
     $("reelVid").src = url; $("reelVid").hidden = false; $("reelVid").play().catch(() => {});
-    $("reelDown").href = url; $("reelDown").download = reelFile.name; $("reelDown").hidden = false;
-    $("reelShare").hidden = !(navigator.canShare && navigator.canShare({ files: [reelFile] }));
+    const canFile = canShareFile(reelFile);
+    $("reelDown").href = url; $("reelDown").download = reelFile.name;
+    // En iPhone el enlace de descarga no guarda nada: ahí se guarda desde el menú de compartir ("Guardar video")
+    $("reelDown").hidden = IS_IOS && canFile;
+    $("reelShare").hidden = !canFile;
     $("reelAgain").hidden = false;
     $("reelBar").style.width = "100%";
-    $("reelState").textContent = ext === "mp4"
-      ? ((REEL_AUDIO || {})[id] ? "¡Listo! Compártelo en tu historia 🎶" : "¡Listo! Compártelo en tu historia y agrégale música desde Instagram 🎶")
-      : "¡Listo! Descárgalo y súbelo a tu historia. (Si Instagram no lo acepta, ábrelo desde Chrome o Safari actualizados.)";
+    $("reelState").textContent = canFile
+      ? (IS_IOS ? "¡Listo! Toca «Guardar o compartir» y elige «Guardar video» para tenerlo en tus Fotos, o envíalo directo a Instagram o WhatsApp 🎶"
+                : "¡Listo! Toca «Guardar o compartir» para enviarlo a Instagram o WhatsApp, o «Descargar» para guardarlo en tu celular 🎶")
+      : (IS_IOS ? "¡Listo! Mantén presionado el video y elige «Guardar video» 🎶"
+                : "¡Listo! Toca «Descargar» y súbelo a tu historia 🎶");
   } catch {
     $("reelState").textContent = "No se pudo armar el reel. Intenta de nuevo o prueba otro estilo.";
     $("reelAgain").hidden = false;
@@ -333,8 +342,13 @@ $("reels").addEventListener("click", async e => {
 });
 $("tplPick").addEventListener("click", e => { const b = e.target.closest("button[data-tpl]"); if (b) buildChosenReel(b.dataset.tpl); });
 $("reelAgain").addEventListener("click", () => { if (!reelBusy && reelSrcs.length) showPicker(); });
+// Se comparte SOLO el archivo de video (sin título ni enlace): así Instagram, WhatsApp o "Guardar video" reciben el video y no la página
 $("reelShare").addEventListener("click", async () => {
   if (!reelFile) return;
-  try { await navigator.share({ files: [reelFile], title: EVENT_NAME }); } catch {}
+  try { await navigator.share({ files: [reelFile] }); }
+  catch (err) {
+    if (err && err.name === "AbortError") return; // la persona cerró el menú
+    $("reelDown").hidden = false; $("reelDown").click(); // si el celular no dejó compartir, se descarga
+  }
 });
 $("reelDlg").addEventListener("close", () => { resetReelView(); $("tplPick").hidden = true; reelSrcs = []; });

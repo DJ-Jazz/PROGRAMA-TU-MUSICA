@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=21";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=22";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -26,7 +26,9 @@ function rng(seed) {
 }
 const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = ko; i.src = src; });
-const fnt = (tpl, s) => tpl.replace("{s}", Math.round(s)) + ", Archivo, 'Segoe UI', sans-serif";
+// Todas las letras de los reels en Times New Roman (se conserva el peso y la cursiva de cada plantilla)
+const FAMILY = "'Times New Roman', Times, 'Liberation Serif', Tinos, serif";
+const fnt = (tpl, s) => tpl.replace("{s}", Math.round(s)).replace(/(\d+px)\s.*$/,"$1 " + FAMILY);
 const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 const DEG = Math.PI / 180;
 
