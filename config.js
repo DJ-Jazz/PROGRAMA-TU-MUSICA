@@ -42,10 +42,16 @@ export const REEL_MESSAGES = [
   "Cerrando el 2026 | como se debe: | con muchas risas | y la mejor | compañía. | ¡Que venga | un 2027 | inolvidable!"
 ];
 // Música opcional dentro del reel, por estilo. Sube el archivo (mp3 o m4a) a la carpeta de la app.
-//  start = segundo de la canción donde empieza el reel (ej. el drop); bpm = tempo exacto (opcional, si no se detecta solo).
+//  start = segundo de la canción donde empieza el reel (ej. el drop); bpm = tempo exacto (opcional, si no se detecta solo); near = tempo aproximado, se afina solo.
 //  Ojo: Instagram puede silenciar videos con música protegida; usa pistas propias o libres.
 //  Ejemplo: export const REEL_AUDIO = { club: { src: "audio/mi-drop.mp3", start: 32, bpm: 124 } };
-export const REEL_AUDIO = {};
+export const REEL_AUDIO = {
+  gala:      { src: "audio/gala.mp3",     start: 0, near: 108 },  // Pascua de Navidad (recortada desde el segundo 1)
+  viral:     { src: "audio/viral.mp3",    start: 0 },  // Salsa & Dancehall 2025 (desde el segundo 30)
+  club:      { src: "audio/club.mp3",     start: 0 },  // Michael Bibi - La Murga (desde el segundo 23)
+  tropical:  { src: "audio/tropical.mp3", start: 0, near: 102 },  // Cali Ají - Grupo Niche (desde el segundo 1)
+  recuerdos: { src: "audio/gala.mp3",     start: 0, near: 108 }   // Pascua de Navidad
+};
 
 // 5) Spotify (opcional): Client ID de tu app en developer.spotify.com.
 //    Sirve para el botón "Enviar al Jam" del panel del DJ. Déjalo vacío ("") para ocultarlo.

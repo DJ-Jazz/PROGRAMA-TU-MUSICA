@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=23";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=24";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -58,7 +58,7 @@ function prepPhoto(img, g) {
   mid.getContext("2d").drawImage(c, 0, 0, mid.width, mid.height);
   const sm = mk(Math.max(8, Math.round(w / 28)), Math.max(8, Math.round(h / 28)));
   sm.getContext("2d").drawImage(mid, 0, 0, sm.width, sm.height);
-  return { c, w, h, sm, portrait: h / w >= 1.2, ch: null };
+  return { c, w, h, sm, portrait: h / w >= 1.55, ch: null }; // solo las fotos casi 9:16 van a pantalla completa; las demás se ven enteras
 }
 function channels(P) {
   if (!P.ch) P.ch = [[255, 0, 0], [0, 255, 0], [0, 0, 255]].map(([r, g, b]) => {
@@ -172,7 +172,7 @@ async function loadAudio(a, total0) {
     env[i] = Math.sqrt(acc / hop); if (i) on[i] = Math.max(0, env[i] - env[i - 1]);
   }
   const fr = sr / hop;
-  let bpm = a.bpm;
+  let bpm = a.bpm || a.near; // near = tempo aproximado: se afina alrededor de ese valor
   if (!bpm) {
     let best = -1;
     for (let b = 80; b <= 160; b += .5) {
@@ -274,16 +274,17 @@ export async function buildReel(srcs, opts = {}) {
     if (blurA < 1) {
       x.save(); x.globalAlpha = 1 - blurA;
       if (Pp.portrait) {
-        const paint = (src, ox) => drawCover(x, src, Pp.w, Pp.h, 0, 0, W, H, m.s, m.dx + ox, m.dy, m.rot);
+        const zs = 1 + Math.min(.14, (m.s - 1) * .5); // zoom suave: las caras no se salen del cuadro
+        const paint = (src, ox) => drawCover(x, src, Pp.w, Pp.h, 0, 0, W, H, zs, m.dx + ox, m.dy, m.rot);
         if (rgbA > 1) { const ch = channels(Pp); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.globalCompositeOperation = "lighter"; paint(ch[0], -rgbA); paint(ch[1], 0); paint(ch[2], rgbA); }
         else paint(Pp.c, 0);
       } else {
-        const bw = W * .9, bh = Math.min(H * .62, bw * Pp.h / Pp.w), cs = 1 + (m.s - 1) * .6;
-        x.translate(W / 2 + m.dx * .5, H * .47 + m.dy * .5); x.rotate(m.rot || 0); x.scale(cs, cs);
+        const fit = Math.min(W * .92 / Pp.w, H * .7 / Pp.h), bw = Pp.w * fit, bh = Pp.h * fit, cs = 1 + Math.min(.06, (m.s - 1) * .35); // foto entera, sin recorte
+        x.translate(W / 2 + m.dx * .5, H * .45 + m.dy * .5); x.rotate(m.rot || 0); x.scale(cs, cs);
         x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = 50; x.shadowOffsetY = 20;
         rrect(x, -bw / 2, -bh / 2, bw, bh, 26); x.fillStyle = "#000"; x.fill(); x.shadowColor = "transparent";
         x.save(); rrect(x, -bw / 2, -bh / 2, bw, bh, 26); x.clip();
-        const paint = (src, ox) => drawCover(x, src, Pp.w, Pp.h, -bw / 2, -bh / 2, bw, bh, 1.02, ox, 0, 0);
+        const paint = (src, ox) => drawCover(x, src, Pp.w, Pp.h, -bw / 2, -bh / 2, bw, bh, 1, ox, 0, 0);
         if (rgbA > 1) { const ch = channels(Pp); x.globalCompositeOperation = "lighter"; paint(ch[0], -rgbA); paint(ch[1], 0); paint(ch[2], rgbA); }
         else paint(Pp.c, 0);
         x.restore();
@@ -306,19 +307,19 @@ export async function buildReel(srcs, opts = {}) {
   function drawPolaroid(x, s, Pp, m, lt, k, t) {
     drawSunburst(x, t);
     if (s.kind !== "photo") return;
-    const cw = 880, pad = 34, iw = cw - pad * 2, ih = Math.round(iw * 1.1), chh = ih + pad + 200;
+    const cw = 880, pad = 34, iw = cw - pad * 2, ih = Math.round(iw * clamp(Pp.h / Pp.w, .7, 1.25)), chh = ih + pad + 200; // ventana con la forma de la foto: casi sin recorte
     const tilt = (s.i % 2 ? 1 : -1) * 2.5 * DEG, cs = 1 + (m.s - 1) * .5;
     x.save(); x.translate(W / 2 + m.dx, H * .47 + m.dy); x.rotate(tilt + (m.rot || 0)); x.scale(cs, cs);
     x.shadowColor = "rgba(60,20,0,.45)"; x.shadowBlur = 50; x.shadowOffsetY = 24;
     x.fillStyle = "#fffdf7"; rrect(x, -cw / 2, -chh / 2, cw, chh, 12); x.fill(); x.shadowColor = "transparent";
     x.save(); x.beginPath(); x.rect(-iw / 2, -chh / 2 + pad, iw, ih); x.clip();
-    drawCover(x, Pp.c, Pp.w, Pp.h, -iw / 2, -chh / 2 + pad, iw, ih, 1.02 + .08 * clamp(k));
+    drawCover(x, Pp.c, Pp.w, Pp.h, -iw / 2, -chh / 2 + pad, iw, ih, 1 + .03 * clamp(k));
     x.restore();
     x.save(); x.translate(0, -chh / 2 + 4); x.rotate(-3 * DEG); x.fillStyle = "rgba(0,194,168,.75)"; x.fillRect(-90, -24, 180, 48); x.restore(); // cinta
     const cap = CAPS[s.i % CAPS.length];
     if (cap) {
       const { size: sz, lines } = wrapFit(x, cap, tpl.fonts.body, iw - 40, T.size, 2, 44);
-      const cy = -chh / 2 + pad + ih + 125 - (lines.length - 1) * sz * .55;
+      const cy = -chh / 2 + pad + ih + 100 - (lines.length - 1) * sz * .42; // el texto queda en el borde blanco, sin tapar la foto
       lines.forEach((ln, li) => animText(x, ln, 0, cy + li * sz * 1.08, { font: tpl.fonts.body, size: sz, color: C.ink, style: "pop", t: lt - .15 - li * .12, outT: (s.t1 - s.t0) - .2 - li * .12, stagger: .025 }));
     }
     x.restore();
@@ -711,7 +712,7 @@ export async function makeReel(srcs, opts = {}) {
 
 // Miniatura de una plantilla (para el selector): un cuadro de la primera foto, como imagen JPEG
 export async function previewReel(srcs, opts = {}, w = 216) {
-  const R = await buildReel(srcs.slice(0, 1), opts);
+  const R = await buildReel(srcs.slice(0, 1), { ...opts, audio: null }); // la miniatura no necesita la música
   const s = R.segs[1]; R.frame(s.t0 + (s.t1 - s.t0) * .55, 7);
   const c = mk(w, Math.round(w * H / W)); const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
   x.drawImage(R.canvas, 0, 0, c.width, c.height);

@@ -48,7 +48,7 @@ export const TEMPLATES = [
     accents: { punch: 0.05, shake: 10, rgb: 10, zoomBlur: 0.035, flashOnCut: 0.3 },
     overlays: ["grain", "vignette"],
     text: {
-      intro: "stamp", style: "kinetic", font: "title", size: 150, y: 0.74, stroke: 12, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)", upper: true,
+      intro: "stamp", style: "kinetic", font: "title", size: 150, y: 0.74, stroke: 12, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)",
       caps: ["Esta noche", "es nuestra", "Todos", "a bailar", "Que no", "pare", "La mejor", "fiesta 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
@@ -65,7 +65,7 @@ export const TEMPLATES = [
     accents: { punch: 0.07, shake: 18, rgb: 16, zoomBlur: 0.025, flashOnCut: 0.4 },
     overlays: ["grain", "eq", "vignette"],
     text: {
-      intro: "glitch", style: "stamp", font: "title", size: 190, y: 0.62, stroke: 10, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true, upper: true,
+      intro: "glitch", style: "stamp", font: "title", size: 190, y: 0.62, stroke: 10, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true,
       caps: ["La fiesta", "no para", "Manos", "arriba", "Puro", "sabor", "Que siga", "¡Dale! 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
