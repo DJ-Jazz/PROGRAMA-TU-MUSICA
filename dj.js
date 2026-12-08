@@ -55,6 +55,8 @@ onAuthStateChanged(auth, u => {
 
 // ---------- Lista ----------
 const ACTS = {
+  // «✓ Sonó» ya no se toca a mano: al enviar al Jam la canción pasa sola a «Sonaron».
+  // Solo se muestra si Spotify no está configurado (sin Jam no hay otra forma de marcarla).
   pending:   [["played", "✓ Sonó"], ["later", "Más tarde"], ["discarded", "Descartar"]],
   later:     [["played", "✓ Sonó"], ["pending", "A pendientes"], ["discarded", "Descartar"]],
   played:    [["pending", "Volver a pendientes"]],
@@ -95,7 +97,7 @@ function render() {
       const sp = el("button", "spbtn" + (r.jam ? " done" : ""), r.jam ? "✓ En el Jam" : "Enviar al Jam");
       sp.type = "button"; sp.dataset.jam = r.id; acts.appendChild(sp);
     }
-    ACTS[r.status].forEach(([st, label], i) => {
+    ACTS[r.status].filter(([st]) => !(st === "played" && spEnabled())).forEach(([st, label], i) => {
       const b = el("button", i ? "ghost" : null, label); b.type = "button"; b.dataset.id = r.id; b.dataset.st = st; acts.appendChild(b);
     });
     li.append(img, box, acts); ul.appendChild(li);
@@ -218,8 +220,9 @@ async function sendToJam(b) {
   b.disabled = true; const prev = b.textContent; b.textContent = "Enviando…";
   try {
     const t = await spQueue(r.title, r.artist);
-    await updateDoc(doc(db, "requests", r.id), { jam: true, jamAt: serverTimestamp(), jamName: `${t.name} – ${t.artist}`.slice(0, 300) }).catch(() => {});
-    say(`✓ En el Jam: ${t.name} – ${t.artist}`, true);
+    // Enviada al Jam = va a sonar: pasa sola a la pestaña «Sonaron»
+    const moved = await updateDoc(doc(db, "requests", r.id), { jam: true, jamAt: serverTimestamp(), jamName: `${t.name} – ${t.artist}`.slice(0, 300), status: "played", playedAt: serverTimestamp() }).then(() => true, () => false);
+    say(moved ? `✓ En el Jam: ${t.name} – ${t.artist}. Pasó a «Sonaron».` : `✓ En el Jam: ${t.name} – ${t.artist}, pero no se pudo pasar a «Sonaron». Revisa la conexión.`, true);
   } catch (e) {
     b.disabled = false; b.textContent = prev;
     const msg = {
