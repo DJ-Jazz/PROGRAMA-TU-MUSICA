@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS } from "./config.js?v=31";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder } from "./spotify.js?v=31";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=31";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES } from "./config.js?v=32";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=32";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=32";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
@@ -187,6 +187,19 @@ async function runOrder() {
   const b = $("orderBtn"); b.disabled = true;
   const ok = [], bad = [];
   try {
+    // 1) Pasar canciones entre playlists (si alguna falla, no se ordena nada para no dejar las listas a medias)
+    for (const mv of (PLAYLIST_MOVES || [])) {
+      say(`Pasando ${mv.name}…`, true);
+      try {
+        const r = await spMove(mv.from, mv.to, mv.songs);
+        if (r.missing.length) ok.push(`${mv.name}: no encontré ${r.missing.join(", ")}`);
+      } catch (e) {
+        if (e && e.code === "login") throw e;
+        say(`No se pudo pasar ${mv.name} (código ${(e && e.status) || "?"}). No cambié el orden. Toca «🔀 Ordenar playlists» otra vez.`);
+        return;
+      }
+    }
+    // 2) Ordenar cada playlist
     for (const [id, pl] of Object.entries(PLAYLIST_ORDERS)) {
       say(`Ordenando «${pl.name}»…`, true);
       try {
@@ -217,7 +230,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=31")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=32")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");

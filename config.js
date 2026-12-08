@@ -61,15 +61,30 @@ export const SPOTIFY_CLIENT_ID = "704f2f53af504b3e99e337a3b83695c0";
 // 6) Orden de las playlists de la fiesta (botón «🔀 Ordenar playlists» del panel del DJ).
 //    Clave: el ID de la playlist (lo que va después de /playlist/ en el enlace). Valor: los nombres
 //    de las canciones en el orden en que deben sonar. Las que no estén en la lista quedan al final.
+// Antes de ordenar, el botón pasa canciones de una playlist a otra (se agregan en la de destino y
+// después se quitan de la de origen). Si ya se pasaron, no hace nada.
+export const PLAYLIST_MOVES = [
+  {
+    // Las 6 salsas movidas que pidieron los invitados: no van en el almuerzo, abren la Salsa Bailata
+    name: "6 salsas movidas: INTRO → Salsa Bailata",
+    from: "0fRbUVRX7cEtIFKdtfE6C0", to: "0UQBok7Rjm17tAlKEGsXxC",
+    songs: ["Regresa Ya", "Cometas", "Rupelto Mena", "Una Aventura", "Amor De Primavera", "La Negra No Quiere"]
+  }
+];
+
 export const PLAYLIST_ORDERS = {
-  // Party Exten INTRO · 10 dic 2026 · 1:00–2:20 p.m. (llegada, almuerzo y subida)
+  // Party Exten INTRO · 10 dic 2026 · desde la 1:00 p.m. (llegada y almuerzo), ~51 min
   "0fRbUVRX7cEtIFKdtfE6C0": {
     name: "Party Exten INTRO",
     order: [
       "La Puerta De Alcalá", "Corazón Embustero", "Te Propongo", "Tu Y Yo",
       "Como una Hoguera - Salsa", "Y Qué Me Pasa - Salsa", "Vine a Buscarte", "Me Voy", "Déjame",
-      "Aires De Navidad", "Navidad", "Regresa Ya",
-      "Cometas", "Rupelto Mena", "Una Aventura", "Amor De Primavera", "La Negra No Quiere"
+      "Aires De Navidad", "Navidad"
     ]
+  },
+  // Party Exten - Salsa Bailata: arranca con las 6 movidas de los invitados; el resto sigue en su orden
+  "0UQBok7Rjm17tAlKEGsXxC": {
+    name: "Party Exten - Salsa Bailata",
+    order: ["Regresa Ya", "Cometas", "Rupelto Mena", "Una Aventura", "Amor De Primavera", "La Negra No Quiere"]
   }
 };

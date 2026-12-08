@@ -1,6 +1,6 @@
 // Conexión con Spotify (solo para el panel del DJ).
 // Usa el flujo PKCE: no necesita contraseña ni "client secret"; solo el Client ID de tu app de Spotify.
-import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=31";
+import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=32";
 
 const K = "ptc-sp";                       // tokens guardados en este navegador
 const KV = "ptc-sp-verifier";
@@ -107,16 +107,44 @@ async function plApi(id, rest, opts) {
   if (r.status === 404 || r.status === 405) r = await api(`/playlists/${id}/tracks${rest}`, opts);
   return r;
 }
-export async function spReorder(id, order, onStep) {
-  const cur = [];
-  let snap = null;
+// Canciones de una playlist: [{ k: nombre normalizado, uri }]
+async function plItems(id) {
+  const out = [];
   for (let off = 0; ; off += 100) {
     const r = await plApi(id, `?limit=100&offset=${off}`);
     if (!r.ok) throw Object.assign(new Error("list"), { code: "list", status: r.status });
     const d = await r.json();
-    (d.items || []).forEach(it => { const t = it.track || it.item || {}; cur.push(keyName(t.name)); });
+    (d.items || []).forEach(it => { const t = it.track || it.item || {}; out.push({ k: keyName(t.name), uri: t.uri }); });
     if (!d.next) break;
   }
+  return out;
+}
+// Pasa canciones de una playlist a otra: primero las agrega en la de destino (al final) y luego
+// las quita de la de origen, así nunca se pierden. Si ya se movieron antes, no hace nada.
+export async function spMove(fromId, toId, names) {
+  const src = await plItems(fromId), dst = await plItems(toId);
+  const pick = [], missing = [];
+  names.forEach(n => {
+    const k = keyName(n), s = src.find(x => x.k === k && x.uri);
+    if (s) pick.push(s); else if (!dst.some(x => x.k === k)) missing.push(n);
+  });
+  const add = pick.filter(p => !dst.some(x => x.uri === p.uri));
+  const json = { "Content-Type": "application/json" };
+  if (add.length) {
+    const r = await plApi(toId, "", { method: "POST", headers: json, body: JSON.stringify({ uris: add.map(p => p.uri) }) });
+    if (!r.ok) throw Object.assign(new Error("add"), { code: "add", status: r.status });
+  }
+  if (pick.length) {
+    let r = await plApi(fromId, "", { method: "DELETE", headers: json, body: JSON.stringify({ items: pick.map(p => ({ uri: p.uri })) }) });
+    if (r.status === 400) r = await plApi(fromId, "", { method: "DELETE", headers: json, body: JSON.stringify({ tracks: pick.map(p => ({ uri: p.uri })) }) });
+    if (!r.ok) throw Object.assign(new Error("remove"), { code: "remove", status: r.status });
+  }
+  return { moved: pick.length, missing };
+}
+
+export async function spReorder(id, order, onStep) {
+  const cur = (await plItems(id)).map(x => x.k);
+  let snap = null;
   // Posición final deseada: cada nombre toma la primera canción que coincida y no se haya usado
   const ids = cur.map((k, i) => i), used = new Set(), target = [], missing = [];
   order.forEach(n => {
