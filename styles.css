@@ -82,6 +82,8 @@ dialog label input{margin-top:4px}
 /* Botón Enviar al Jam (Spotify) */
 .acts .spbtn{background:#1db954;color:#06210f}
 .acts .spbtn.done{background:transparent;border:1px solid #1db954;color:#1db954}
+.acts .pvbtn{background:transparent;border:1px solid var(--coral);color:var(--coral);min-width:7.5em}
+.acts .pvbtn.playing{background:var(--coral);color:#111}
 /* Fotos y reels */
 .photos{margin-top:34px;padding:22px 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center}
 .photos h2{font-size:24px;font-weight:800}
