@@ -17,7 +17,7 @@ export const EVENT_NAME = "FIESTA DIVISION FISCALIZACION EXTENSIVA - Bienvenidos
 
 // Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.
 // Déjalo vacío ("") para desactivar este paso.
-export const INSTAGRAM_USER = "dj_gemin_is";
+export const INSTAGRAM_USER = "dj_jazz_cali";
 
 // 3) Límite de pedidos por celular (anti-spam)
 export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos

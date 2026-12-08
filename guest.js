@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=25";
-import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=25";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=26";
+import { makeReel, reelSupported, previewReel, TEMPLATES } from "./reel.js?v=26";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -117,7 +117,7 @@ $("f").addEventListener("submit", async e => {
 const IG = String(INSTAGRAM_USER || "").replace(/^@/, "").trim();
 const igOn = IG && IG !== "PEGAR_USUARIO_INSTAGRAM";
 const IGK = "ptc-ig";
-const igDone = () => { try { return localStorage.getItem(IGK) === "1"; } catch { return false; } };
+const igDone = () => { try { return localStorage.getItem(IGK) === IG; } catch { return false; } }; // si cambias de usuario, se vuelve a pedir que te sigan
 if (igOn) {
   $("igName").textContent = "@" + IG;
   $("igLink").href = "https://www.instagram.com/" + encodeURIComponent(IG) + "/";
@@ -125,7 +125,7 @@ if (igOn) {
   $("ig").addEventListener("cancel", e => e.preventDefault()); // no se puede cerrar con Esc / atrás: debe pasar por Instagram
   $("ig").addEventListener("close", () => {
     if ($("ig").returnValue !== "ok") return;
-    try { localStorage.setItem(IGK, "1"); } catch {}
+    try { localStorage.setItem(IGK, IG); } catch {}
     openRequest();
   });
 }

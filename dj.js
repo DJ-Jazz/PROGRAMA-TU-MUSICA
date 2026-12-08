@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=25";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=25";
-import { togglePreview, stopPreview, adoptPreview } from "./preview.js?v=25";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=26";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=26";
+import { togglePreview, stopPreview, adoptPreview } from "./preview.js?v=26";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
