@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=27";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=27";
-import { togglePreview, stopPreview, adoptPreview } from "./preview.js?v=27";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=28";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=28";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=28";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
@@ -89,7 +89,7 @@ function render() {
     box.append(tt, el("div", "a", r.artist), meta);
     if (r.names && r.names.length) box.appendChild(el("div", "notes", "💬 " + r.names.slice(-3).join(" · ")));
     const acts = el("div", "acts");
-    if (r.status !== "discarded") { const pv = el("button", "pvbtn", "▶ Escuchar"); pv.type = "button"; pv.dataset.pv = r.id; adoptPreview(r.id, pv); acts.appendChild(pv); }
+    if (r.status !== "discarded") { const pv = el("button", "pvbtn", "▶ Escuchar"); pv.type = "button"; pv.dataset.pv = r.id; adoptPreview(r.id, pv); if (r.status === "pending" || r.status === "later") warmPreview(r.title, r.artist); acts.appendChild(pv); }
     const cp = el("button", "ghost", "Copiar"); cp.type = "button"; cp.dataset.copy = `${r.title} ${r.artist}`; acts.appendChild(cp);
     if (spEnabled() && (r.status === "pending" || r.status === "later")) {
       const sp = el("button", "spbtn" + (r.jam ? " done" : ""), r.jam ? "✓ En el Jam" : "Enviar al Jam");

@@ -1,6 +1,6 @@
 // Preescucha de 30 s de una canción pedida, antes de mandarla al Jam de Spotify.
 // Usa los fragmentos públicos de iTunes y, si no hay, los de Deezer (Spotify ya no los da a apps nuevas).
-import { COUNTRY } from "./config.js?v=27";
+import { COUNTRY } from "./config.js?v=28";
 
 function jsonp(url) {
   return new Promise((resolve, reject) => {
@@ -49,18 +49,38 @@ export async function findPreview(title, artist) {
   return p; // { url, title, artist } o null
 }
 
+// Búsqueda anticipada: al mostrar la lista se buscan las muestras de a una (sin saturar iTunes),
+// así al tocar «Escuchar» suena al instante y el navegador no la bloquea.
+const warmQ = [], warmSet = new Set(); let warming = false;
+export function warmPreview(title, artist) {
+  const k = title + "|" + artist; if (cache.has(k) || warmSet.has(k)) return;
+  warmSet.add(k); warmQ.push([title, artist]); if (!warming) runWarm();
+}
+async function runWarm() {
+  warming = true;
+  while (warmQ.length) { const [t, a] = warmQ.shift(); try { await findPreview(t, a); } catch {} await new Promise(r => setTimeout(r, 400)); }
+  warming = false;
+}
+
 // Un solo reproductor para todo el panel: tocar otra canción detiene la anterior
-const audio = new Audio(); audio.preload = "none";
-let cur = null; // { btn, label }
+const audio = new Audio(); audio.preload = "auto";
+// Medio segundo de silencio: se reproduce en el mismo toque para que el navegador "desbloquee" el audio
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+let cur = null; // { btn, key, label }
 function reset() { if (cur) { cur.btn.textContent = cur.label; cur.btn.classList.remove("playing"); cur.btn.disabled = false; } cur = null; }
-audio.addEventListener("ended", reset);
-audio.addEventListener("timeupdate", () => { if (cur && audio.duration) cur.btn.textContent = `⏸ ${Math.max(0, Math.ceil(audio.duration - audio.currentTime))} s`; });
+audio.addEventListener("ended", () => { if (audio.src !== SILENT) reset(); });
+audio.addEventListener("timeupdate", () => { if (cur && audio.src !== SILENT && audio.duration) cur.btn.textContent = `⏸ ${Math.max(0, Math.ceil(audio.duration - audio.currentTime))} s`; });
+
+async function playUrl(url) { audio.src = url; await audio.play(); }
 
 export async function togglePreview(btn, title, artist, onInfo, key = title + "|" + artist) {
   if (cur && (cur.btn === btn || cur.key === key)) { audio.pause(); reset(); return; }
   audio.pause(); reset();
-  cur = { btn, key, label: btn.textContent }; btn.disabled = true; btn.textContent = "Buscando…";
-  const p = await findPreview(title, artist);
+  cur = { btn, key, label: btn.textContent };
+  const k = title + "|" + artist;
+  let p, pending;
+  if (cache.has(k)) { p = cache.get(k); if (p) pending = playUrl(p.url); } // ya la teníamos: suena dentro del mismo toque
+  else { audio.src = SILENT; audio.play().catch(() => {}); btn.disabled = true; btn.textContent = "Buscando…"; p = await findPreview(title, artist); }
   if (!cur || cur.key !== key) return; // el DJ tocó otra mientras buscaba
   btn = cur.btn; btn.disabled = false; // puede ser un botón nuevo si la lista se redibujó
   if (!p) {
@@ -69,14 +89,27 @@ export async function togglePreview(btn, title, artist, onInfo, key = title + "|
     setTimeout(() => { if (btn.textContent === "Sin muestra") btn.textContent = label; }, 2500);
     return;
   }
-  audio.src = p.url;
-  try { await audio.play(); if (cur && cur.key === key) { cur.btn.classList.add("playing"); cur.btn.textContent = "⏸ 30 s"; } onInfo && onInfo(`▶ Muestra de 30 s: ${p.title} – ${p.artist}`, true); }
-  catch { reset(); onInfo && onInfo("El navegador no dejó reproducir la muestra. Toca de nuevo.", false); }
+  try { await (pending || playUrl(p.url)); }
+  catch (e) {
+    if (!cur || cur.key !== key) return;
+    // Si el archivo de iTunes no se pudo abrir, probar con la muestra de Deezer
+    let ok = false;
+    if (e && e.name !== "NotAllowedError") { try { const d = await fromDeezer(title, artist); if (d && d.url !== p.url) { await playUrl(d.url); p = d; ok = true; } } catch {} }
+    if (!ok) {
+      reset();
+      onInfo && onInfo(e && e.name === "NotAllowedError"
+        ? "Tu navegador bloqueó el sonido. Toca «▶ Escuchar» otra vez (ya quedó lista para sonar al instante)."
+        : `No se pudo reproducir la muestra (${(e && e.name) || "error"}). Prueba con «Copiar» y búscala en Spotify.`, false);
+      return;
+    }
+  }
+  if (cur && cur.key === key) { cur.btn.classList.add("playing"); cur.btn.textContent = "⏸ 30 s"; }
+  onInfo && onInfo(`▶ Muestra de 30 s: ${p.title} – ${p.artist}`, true);
 }
 // Si la lista se redibuja mientras suena, el botón nuevo toma el estado "sonando"
 export function adoptPreview(key, btn) {
   if (!cur || cur.key !== key) return;
   cur.btn = btn;
-  if (!audio.paused) { btn.classList.add("playing"); btn.textContent = "⏸"; } else { btn.disabled = true; btn.textContent = "Buscando…"; }
+  if (!audio.paused && audio.src !== SILENT) { btn.classList.add("playing"); btn.textContent = "⏸"; } else { btn.disabled = true; btn.textContent = "Buscando…"; }
 }
 export function stopPreview() { audio.pause(); reset(); }
