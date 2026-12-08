@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=28";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=28";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=28";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=29";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers } from "./spotify.js?v=29";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=29";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
@@ -177,13 +177,37 @@ const say = (t, ok) => { $("pmsg").className = "msg " + (ok ? "ok" : "err"); $("
 function spUI() {
   $("spBtn").hidden = !spEnabled();
   $("spBtn").textContent = spConnected() ? "Spotify ✓ (desconectar)" : "Conectar Spotify";
+  $("coverBtn").hidden = !spEnabled();
 }
 $("spBtn").addEventListener("click", () => {
   if (spConnected()) { spDisconnect(); spUI(); say("Spotify desconectado de este navegador.", true); }
   else spConnect();
 });
+// Portadas: pone el arbolito «FIESTA FIN DE AÑO» en todas tus playlists «Party Exten…» y «Fiesta Cali…»
+const COVER_MATCH = /^(party exten|fiesta cali)/i;
+async function runCovers() {
+  const b = $("coverBtn"); b.disabled = true;
+  try {
+    say("Preparando la portada…", true);
+    const blob = await (await fetch("caratula-fiesta.jpg?v=29")).blob();
+    const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
+    const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
+    if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
+    else if (!failed.length) say(`✓ Portada puesta en ${done.length} playlists: ${done.join(", ")}. Spotify puede tardar unos minutos en mostrarla.`, true);
+    else say(`Listas ${done.length}. No se pudo en: ${failed.join(", ")}. Toca «🎄 Portadas de la fiesta» otra vez.`);
+  } catch (e) {
+    if (e && e.code === "login") { localStorage.setItem("ptc-covers", "1"); spConnect(); return; }
+    say("No se pudieron cambiar las portadas (" + ((e && (e.status || e.code)) || "error") + "). Intenta de nuevo.");
+  } finally { b.disabled = false; }
+}
+$("coverBtn").addEventListener("click", () => {
+  if (!spConnected() || !spCanCovers()) { localStorage.setItem("ptc-covers", "1"); spConnect(); return; }
+  runCovers();
+});
 spHandleRedirect().then(res => {
   spUI();
+  const wantCovers = localStorage.getItem("ptc-covers"); localStorage.removeItem("ptc-covers");
+  if (res === "ok" && wantCovers && spCanCovers()) { runCovers(); return; }
   if (res === "ok") say("Spotify conectado ✓ Abre Spotify, inicia tu Jam y pon a sonar algo antes de enviar canciones.", true);
   if (res === "error") say("No se pudo conectar Spotify. Intenta de nuevo.");
 });

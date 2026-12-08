@@ -1,10 +1,11 @@
 // Conexión con Spotify (solo para el panel del DJ).
 // Usa el flujo PKCE: no necesita contraseña ni "client secret"; solo el Client ID de tu app de Spotify.
-import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=28";
+import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=29";
 
 const K = "ptc-sp";                       // tokens guardados en este navegador
 const KV = "ptc-sp-verifier";
-const SCOPES = "user-modify-playback-state user-read-playback-state";
+// Permisos: cola del Jam + leer tus playlists y cambiarles la portada (botón «Portadas de la fiesta»)
+const SCOPES = "user-modify-playback-state user-read-playback-state playlist-read-private ugc-image-upload playlist-modify-private playlist-modify-public";
 const redirectUri = () => location.origin + location.pathname;
 
 export const spEnabled = () => !!(SPOTIFY_CLIENT_ID && SPOTIFY_CLIENT_ID.trim());
@@ -37,7 +38,7 @@ async function token(body) {
   if (!r.ok) throw new Error("token");
   const d = await r.json();
   const old = load() || {};
-  save({ access: d.access_token, refresh: d.refresh_token || old.refresh, exp: Date.now() + (d.expires_in - 60) * 1000 });
+  save({ access: d.access_token, refresh: d.refresh_token || old.refresh, exp: Date.now() + (d.expires_in - 60) * 1000, scope: d.scope || old.scope || "" });
 }
 
 // Al volver de Spotify con ?code=... cambia el código por los tokens. Devuelve "ok", "error" o null.
@@ -96,4 +97,32 @@ export async function spQueue(title, artist) {
   if (r.status === 403) throw Object.assign(new Error("premium"), { code: "premium" });
   if (!r.ok) throw Object.assign(new Error("fail"), { code: "fail" });
   return { name: track.name, artist: (track.artists || []).map(a => a.name).join(", ") };
+}
+
+// ¿La conexión actual ya tiene permiso para cambiar portadas? (las conexiones viejas no lo tienen)
+export const spCanCovers = () => { const t = load(); return !!(t && /ugc-image-upload/.test(t.scope || "")); };
+
+// Pone la misma portada (JPEG en base64, máx. 256 KB) a todas tus playlists cuyo nombre cumpla «match».
+export async function spSetCovers(match, jpegB64, onStep) {
+  const me = await (await api("/me")).json();
+  const mine = [];
+  for (let url = "/me/playlists?limit=50"; url;) {
+    const r = await api(url); if (!r.ok) throw Object.assign(new Error("list"), { code: "list", status: r.status });
+    const d = await r.json();
+    (d.items || []).forEach(p => { if (p && p.owner && p.owner.id === me.id && match.test(p.name || "")) mine.push(p); });
+    url = d.next ? d.next.replace("https://api.spotify.com/v1", "") : null;
+  }
+  const done = [], failed = [];
+  for (const p of mine) {
+    onStep && onStep(p.name, done.length + failed.length + 1, mine.length);
+    let ok = false;
+    for (let i = 0; i < 3 && !ok; i++) {
+      const r = await api(`/playlists/${p.id}/images`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: jpegB64 });
+      ok = r.ok || r.status === 202;
+      if (!ok) await new Promise(res => setTimeout(res, r.status === 429 ? 3000 : 800));
+    }
+    (ok ? done : failed).push(p.name);
+    await new Promise(res => setTimeout(res, 500));
+  }
+  return { done, failed };
 }
