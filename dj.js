@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=26";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=26";
-import { togglePreview, stopPreview, adoptPreview } from "./preview.js?v=26";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=27";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue } from "./spotify.js?v=27";
+import { togglePreview, stopPreview, adoptPreview } from "./preview.js?v=27";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
@@ -112,7 +112,7 @@ $("list").addEventListener("click", async e => {
   if (b.dataset.jam) { stopPreview(); sendToJam(b); return; }
   if (b.dataset.id) {
     b.disabled = true;
-    try { await updateDoc(doc(db, "requests", b.dataset.id), { status: b.dataset.st }); }
+    try { await updateDoc(doc(db, "requests", b.dataset.id), b.dataset.st === "played" ? { status: "played", playedAt: serverTimestamp() } : { status: b.dataset.st }); }
     catch { b.disabled = false; $("pmsg").className = "msg err"; $("pmsg").textContent = "No se pudo actualizar. Revisa la conexión."; }
   }
 });
@@ -130,6 +130,7 @@ $("openSw").addEventListener("change", e => setDoc(doc(db, "settings", "main"), 
 $("clearBtn").addEventListener("click", () => { $("confirm").returnValue = ""; $("confirm").showModal(); });
 $("confirm").addEventListener("close", async () => {
   if ($("confirm").returnValue !== "ok") return;
+  if (all.length) downloadHistory("respaldo-antes-de-borrar"); // nunca se pierde el historial
   const snap = await getDocs(collection(db, "requests"));
   for (let i = 0; i < snap.docs.length; i += 400) {
     const batch = writeBatch(db);
@@ -137,6 +138,38 @@ $("confirm").addEventListener("close", async () => {
     await batch.commit();
   }
   $("pmsg").className = "msg ok"; $("pmsg").textContent = "Lista borrada.";
+});
+
+// ---------- Historial de la fiesta (CSV para Excel) ----------
+// Guarda todos los pedidos: quién votó (cuántas personas), si se mandó al Jam y a qué hora, si sonó, géneros…
+const hhmm = ts => ts && ts.toDate ? ts.toDate().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+const dstr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ESTADO = { pending: "Pendiente", later: "Más tarde", played: "Sonó", discarded: "Descartada" };
+function historyCSV() {
+  const rows = [...all].sort((a, b) => (a.firstAt?.toMillis() || 0) - (b.firstAt?.toMillis() || 0));
+  const q = v => { const t = String(v ?? ""); return /[";\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const out = [["#", "Canción", "Artista", "Género", "Personas que la pidieron", "Estado", "Enviada al Jam", "Hora del primer pedido", "Hora del último voto", "Hora enviada al Jam", "Hora en que sonó", "Explícita", "Dedicatorias"].join(";")];
+  rows.forEach((r, i) => out.push([i + 1, r.title, r.artist, r.genre, r.count, ESTADO[r.status] || r.status, r.jam ? "Sí" : "No",
+    hhmm(r.firstAt), hhmm(r.lastAt), hhmm(r.jamAt), hhmm(r.playedAt), r.explicit ? "Sí" : "No", (r.names || []).join(" | ")].map(q).join(";")));
+  // Resumen al final
+  const people = new Set(rows.flatMap(r => r.voters || [])).size, votes = rows.reduce((a, r) => a + (r.count || 0), 0);
+  const gen = {}; rows.forEach(r => { const g = r.genre || "Sin género"; gen[g] = (gen[g] || 0) + (r.count || 0); });
+  const art = {}; rows.forEach(r => { art[r.artist] = (art[r.artist] || 0) + (r.count || 0); });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${k} (${v})`).join(" | ");
+  out.push("", "RESUMEN", ["Evento", EVENT_NAME].map(q).join(";"), ["Canciones distintas pedidas", rows.length].join(";"), ["Votos en total", votes].join(";"),
+    ["Personas distintas que participaron", people].join(";"), ["Enviadas al Jam", rows.filter(r => r.jam).length].join(";"),
+    ["Marcadas como sonadas", rows.filter(r => r.status === "played").length].join(";"), ["Géneros más pedidos", top(gen)].map(q).join(";"), ["Artistas más pedidos", top(art)].map(q).join(";"));
+  return "﻿" + out.join("\r\n") + "\r\n"; // con BOM para que Excel lea bien las tildes
+}
+function downloadHistory(tag = "historial") {
+  const d = new Date(), name = `${tag}-fiesta-${dstr(d)}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}.csv`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([historyCSV()], { type: "text/csv;charset=utf-8" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return name;
+}
+$("histBtn").addEventListener("click", () => {
+  if (!all.length) { say("Todavía no hay pedidos para guardar."); return; }
+  say(`✓ Historial descargado: ${downloadHistory()}. Guárdalo en la carpeta del evento.`, true);
 });
 
 // ---------- Spotify / Jam ----------
@@ -161,7 +194,7 @@ async function sendToJam(b) {
   b.disabled = true; const prev = b.textContent; b.textContent = "Enviando…";
   try {
     const t = await spQueue(r.title, r.artist);
-    await updateDoc(doc(db, "requests", r.id), { jam: true }).catch(() => {});
+    await updateDoc(doc(db, "requests", r.id), { jam: true, jamAt: serverTimestamp(), jamName: `${t.name} – ${t.artist}`.slice(0, 300) }).catch(() => {});
     say(`✓ En el Jam: ${t.name} – ${t.artist}`, true);
   } catch (e) {
     b.disabled = false; b.textContent = prev;

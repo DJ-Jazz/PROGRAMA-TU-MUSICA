@@ -4,7 +4,7 @@
 <title>Panel DJ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 </head><body class="dj">
 <header class="top">
   <div><p class="eyebrow" id="ev">Evento</p><h1>Panel del DJ</h1></div>
@@ -45,7 +45,7 @@
     </div>
     <p id="pmsg" class="msg" role="status" aria-live="polite"></p>
     <ul id="list" class="list"></ul>
-    <div class="row" style="margin-top:30px"><button type="button" id="clearBtn" class="ghost">Borrar toda la lista…</button></div>
+    <div class="row" style="margin-top:30px"><button type="button" id="histBtn">⬇️ Descargar historial de la fiesta</button><button type="button" id="clearBtn" class="ghost">Borrar toda la lista…</button></div>
     </div>
 
     <div id="photosView" hidden>
@@ -67,7 +67,7 @@
 <dialog id="confirm">
   <form method="dialog">
     <h3>¿Borrar toda la lista?</h3>
-    <p>Se eliminan todos los pedidos (pendientes, sonados y descartados). No se puede deshacer. Úsalo para limpiar las pruebas antes del evento.</p>
+    <p>Se eliminan todos los pedidos (pendientes, sonados y descartados). No se puede deshacer. Úsalo para limpiar las pruebas antes del evento. Antes de borrar se descarga un respaldo del historial.</p>
     <div class="row"><button value="cancel" class="ghost">Cancelar</button><button value="ok">Sí, borrar todo</button></div>
   </form>
 </dialog>
@@ -83,5 +83,5 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script type="module" src="dj.js?v=26"></script>
+<script type="module" src="dj.js?v=27"></script>
 </body></html>
