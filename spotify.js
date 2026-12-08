@@ -1,6 +1,6 @@
 // Conexión con Spotify (solo para el panel del DJ).
 // Usa el flujo PKCE: no necesita contraseña ni "client secret"; solo el Client ID de tu app de Spotify.
-import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=29";
+import { SPOTIFY_CLIENT_ID, COUNTRY } from "./config.js?v=31";
 
 const K = "ptc-sp";                       // tokens guardados en este navegador
 const KV = "ptc-sp-verifier";
@@ -97,6 +97,48 @@ export async function spQueue(title, artist) {
   if (r.status === 403) throw Object.assign(new Error("premium"), { code: "premium" });
   if (!r.ok) throw Object.assign(new Error("fail"), { code: "fail" });
   return { name: track.name, artist: (track.artists || []).map(a => a.name).join(", ") };
+}
+
+// Ordena una playlist tuya según una lista de nombres de canciones (las demás quedan al final, en su orden).
+// Spotify renombró /tracks a /items en 2026: se prueba /items y, si no existe, /tracks.
+const keyName = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+async function plApi(id, rest, opts) {
+  let r = await api(`/playlists/${id}/items${rest}`, opts);
+  if (r.status === 404 || r.status === 405) r = await api(`/playlists/${id}/tracks${rest}`, opts);
+  return r;
+}
+export async function spReorder(id, order, onStep) {
+  const cur = [];
+  let snap = null;
+  for (let off = 0; ; off += 100) {
+    const r = await plApi(id, `?limit=100&offset=${off}`);
+    if (!r.ok) throw Object.assign(new Error("list"), { code: "list", status: r.status });
+    const d = await r.json();
+    (d.items || []).forEach(it => { const t = it.track || it.item || {}; cur.push(keyName(t.name)); });
+    if (!d.next) break;
+  }
+  // Posición final deseada: cada nombre toma la primera canción que coincida y no se haya usado
+  const ids = cur.map((k, i) => i), used = new Set(), target = [], missing = [];
+  order.forEach(n => {
+    const k = keyName(n), j = ids.find(i => !used.has(i) && cur[i] === k);
+    if (j === undefined) missing.push(n); else { used.add(j); target.push(j); }
+  });
+  ids.forEach(i => { if (!used.has(i)) target.push(i); });
+  // Mover una a una: la que va en la posición p se trae desde donde esté
+  const now = ids.slice(); let moves = 0;
+  for (let p = 0; p < target.length; p++) {
+    const from = now.indexOf(target[p]);
+    if (from === p) continue;
+    onStep && onStep(p + 1, target.length);
+    const body = { range_start: from, insert_before: p, range_length: 1 };
+    if (snap) body.snapshot_id = snap;
+    const r = await plApi(id, "", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw Object.assign(new Error("move"), { code: "move", status: r.status });
+    try { snap = (await r.json()).snapshot_id || snap; } catch {}
+    now.splice(p, 0, now.splice(from, 1)[0]); moves++;
+    await new Promise(res => setTimeout(res, 250));
+  }
+  return { moves, missing, total: cur.length };
 }
 
 // ¿La conexión actual ya tiene permiso para cambiar portadas? (las conexiones viejas no lo tienen)

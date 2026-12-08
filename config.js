@@ -57,3 +57,19 @@ export const REEL_AUDIO = {
 //    Sirve para el botón "Enviar al Jam" del panel del DJ. Déjalo vacío ("") para ocultarlo.
 //    El Client ID no es una contraseña; NUNCA pegues aquí el "Client secret".
 export const SPOTIFY_CLIENT_ID = "704f2f53af504b3e99e337a3b83695c0";
+
+// 6) Orden de las playlists de la fiesta (botón «🔀 Ordenar playlists» del panel del DJ).
+//    Clave: el ID de la playlist (lo que va después de /playlist/ en el enlace). Valor: los nombres
+//    de las canciones en el orden en que deben sonar. Las que no estén en la lista quedan al final.
+export const PLAYLIST_ORDERS = {
+  // Party Exten INTRO · 10 dic 2026 · 1:00–2:20 p.m. (llegada, almuerzo y subida)
+  "0fRbUVRX7cEtIFKdtfE6C0": {
+    name: "Party Exten INTRO",
+    order: [
+      "La Puerta De Alcalá", "Corazón Embustero", "Te Propongo", "Tu Y Yo",
+      "Como una Hoguera - Salsa", "Y Qué Me Pasa - Salsa", "Vine a Buscarte", "Me Voy", "Déjame",
+      "Aires De Navidad", "Navidad", "Regresa Ya",
+      "Cometas", "Rupelto Mena", "Una Aventura", "Amor De Primavera", "La Negra No Quiere"
+    ]
+  }
+};

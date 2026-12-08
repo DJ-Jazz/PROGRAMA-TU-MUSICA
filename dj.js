@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE } from "./config.js?v=29";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers } from "./spotify.js?v=29";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=29";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS } from "./config.js?v=31";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder } from "./spotify.js?v=31";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=31";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
@@ -180,7 +180,33 @@ function spUI() {
   $("spBtn").hidden = !spEnabled();
   $("spBtn").textContent = spConnected() ? "Spotify ✓ (desconectar)" : "Conectar Spotify";
   $("coverBtn").hidden = !spEnabled();
+  $("orderBtn").hidden = !spEnabled() || !Object.keys(PLAYLIST_ORDERS || {}).length;
 }
+// Ordenar: deja cada playlist de config.js (PLAYLIST_ORDERS) en el orden en que debe sonar
+async function runOrder() {
+  const b = $("orderBtn"); b.disabled = true;
+  const ok = [], bad = [];
+  try {
+    for (const [id, pl] of Object.entries(PLAYLIST_ORDERS)) {
+      say(`Ordenando «${pl.name}»…`, true);
+      try {
+        const r = await spReorder(id, pl.order, (i, n) => say(`Ordenando «${pl.name}»: canción ${i} de ${n}…`, true));
+        ok.push(`«${pl.name}» (${r.total} canciones${r.missing.length ? `; no encontré: ${r.missing.join(", ")}` : ""})`);
+      } catch (e) {
+        if (e && e.code === "login") throw e;
+        bad.push(`«${pl.name}» (código ${(e && e.status) || "?"})`);
+      }
+    }
+    say((ok.length ? `✓ Listo: ${ok.join(" · ")}. ` : "") + (bad.length ? `No se pudo ordenar: ${bad.join(", ")}. Toca «🔀 Ordenar playlists» otra vez.` : "Abre Spotify y revisa el orden."), !bad.length);
+  } catch (e) {
+    if (e && e.code === "login") { localStorage.setItem("ptc-order", "1"); spConnect(); return; }
+    say("No se pudieron ordenar las playlists. Intenta de nuevo.");
+  } finally { b.disabled = false; }
+}
+$("orderBtn").addEventListener("click", () => {
+  if (!spConnected() || !spCanCovers()) { localStorage.setItem("ptc-order", "1"); spConnect(); return; }
+  runOrder();
+});
 $("spBtn").addEventListener("click", () => {
   if (spConnected()) { spDisconnect(); spUI(); say("Spotify desconectado de este navegador.", true); }
   else spConnect();
@@ -191,7 +217,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=29")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=31")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
@@ -209,7 +235,9 @@ $("coverBtn").addEventListener("click", () => {
 spHandleRedirect().then(res => {
   spUI();
   const wantCovers = localStorage.getItem("ptc-covers"); localStorage.removeItem("ptc-covers");
+  const wantOrder = localStorage.getItem("ptc-order"); localStorage.removeItem("ptc-order");
   if (res === "ok" && wantCovers && spCanCovers()) { runCovers(); return; }
+  if (res === "ok" && wantOrder && spCanCovers()) { runOrder(); return; }
   if (res === "ok") say("Spotify conectado ✓ Abre Spotify, inicia tu Jam y pon a sonar algo antes de enviar canciones.", true);
   if (res === "error") say("No se pudo conectar Spotify. Intenta de nuevo.");
 });
