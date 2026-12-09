@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=39";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=39";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=40";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=40";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -262,12 +262,18 @@ const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfo
 const canShareFile = f => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch { return false; } };
 // Ver un reel: primero se elige el estilo (con miniaturas hechas con la primera foto), luego se arma el video
 let reelFile = null, reelK = 0, reelSrcs = [], reelBusy = false, thumbs = {};
-// Mensaje del reel N (config.js → REEL_MESSAGES), repartido entre las fotos con la barra |
-const reelCaptions = k => { const m = (REEL_MESSAGES || [])[(k - 1) % Math.max(1, (REEL_MESSAGES || []).length)]; return m ? m.split("|").map(t => t.trim()).filter(Boolean) : null; };
+// Mensaje del reel (config.js → REEL_MESSAGES), repartido entre las fotos con la barra |
+// Cambia según el reel Y el estilo: en el mismo reel, cada estilo lleva un mensaje distinto
+const reelCaptions = (k, id) => {
+  const L = REEL_MESSAGES || []; if (!L.length) return null;
+  const s = Math.max(0, TEMPLATES.findIndex(t => t.id === id));
+  const m = L[(k - 1 + s) % L.length];
+  return m.split("|").map(t => t.trim()).filter(Boolean);
+};
 const reelOpts = id => ({
   template: id, title: EVENT_NAME.split(" - ")[0], subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes
   reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
-  captions: reelCaptions(reelK),
+  captions: reelCaptions(reelK, id),
   audio: (REEL_AUDIO || {})[id]
 });
 function resetReelView() {
