@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=35";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=35";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=36";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=36";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -305,7 +305,7 @@ async function buildChosenReel(id) {
   $("tplPick").hidden = true; $("reelBar").parentElement.hidden = false; $("reelBar").style.width = "0%";
   $("reelState").textContent = `Armando tu reel ${t ? t.emoji + " " + t.name : ""}… deja la pantalla encendida 🎬`;
   try {
-    const { blob, ext } = await makeReel(reelSrcs, { ...reelOpts(id), onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; } });
+    const { blob, ext, info } = await makeReel(reelSrcs, { ...reelOpts(id), onProgress: p => { $("reelBar").style.width = Math.round(p * 100) + "%"; } });
     const url = URL.createObjectURL(blob);
     // Tipo limpio (sin ";codecs=..."): si no, el iPhone no deja compartir el archivo
     reelFile = new File([blob], `reel-${reelK}-${id}.${ext}`, { type: ext === "mp4" ? "video/mp4" : "video/webm" });
@@ -322,6 +322,8 @@ async function buildChosenReel(id) {
                 : "¡Listo! Toca «Guardar o compartir» para enviarlo a Instagram o WhatsApp, o «Descargar» para guardarlo en tu celular 🎶")
       : (IS_IOS ? "¡Listo! Mantén presionado el video y elige «Guardar video» 🎶"
                 : "¡Listo! Toca «Descargar» y súbelo a tu historia 🎶");
+    // Diagnóstico corto: confirma si el video lleva la canción (y por qué no, si falla)
+    if (info) $("reelState").textContent += info.music ? `  ·  🎵 Con música (${info.path}${info.fallback ? ", " + info.fallback : ""})` : `  ·  🔇 Sin música: ${info.why || "desconocido"} (${info.path}${info.fallback ? ", " + info.fallback : ""}${info.rec ? ", " + info.rec : ""})`;
   } catch {
     $("reelState").textContent = "No se pudo armar el reel. Intenta de nuevo o prueba otro estilo.";
     $("reelAgain").hidden = false;

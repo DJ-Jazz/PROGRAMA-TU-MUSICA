@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=35";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=36";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -163,6 +163,8 @@ function getAC() {
   const AC = window.AudioContext || window.webkitAudioContext; sharedAC = new AC(); return sharedAC;
 }
 export function unlockAudio() {
+  // iPhone: tipo "reproducción" para que el modo silencio no apague la música del reel
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
   try {
     const ac = getAC();
     if (ac.state !== "running") ac.resume().catch(() => {});
@@ -238,9 +240,9 @@ export async function buildReel(srcs, opts = {}) {
   const seed = (opts.seed ?? reelNo * 7777) + tpl.id.length * 131;
   const R0 = rng(seed);
 
-  let audio = null, bpm = tpl.bpm;
+  let audio = null, bpm = tpl.bpm, audioErr = "";
   if (opts.audio && opts.audio.src) {
-    for (let k = 0; k < 2 && !audio; k++) { try { audio = await loadAudio(opts.audio); bpm = audio.bpm; } catch { audio = null; } } // un reintento si falla la descarga
+    for (let k = 0; k < 2 && !audio; k++) { try { audio = await loadAudio(opts.audio); bpm = audio.bpm; } catch (e) { audio = null; audioErr = "no cargó la canción (" + ((e && (e.message || e.name)) || "error") + ")"; } } // un reintento si falla la descarga
   }
   const SPB = 60 / bpm;
 
@@ -628,7 +630,7 @@ export async function buildReel(srcs, opts = {}) {
     if (!outroLines) { const f = E.inOut((t - (total - FADE)) / FADE); if (f > 0) { ctx.fillStyle = `rgba(0,0,0,${f})`; ctx.fillRect(0, 0, W, H); } }
   }
 
-  return { canvas: cv, total, frame, segs, bpm, audio, tpl };
+  return { canvas: cv, total, frame, segs, bpm, audio, audioErr, tpl };
 }
 
 // ---------- codificación ----------
@@ -703,6 +705,7 @@ async function encodeRealtime(R, onProgress) {
   let ac = null, srcNode = null;
   if (R.audio) {
     ac = getAC(); try { await ac.resume(); } catch {} // ya desbloqueado en el toque (unlockAudio)
+    R.acState = ac.state;
     const pcm = slicePCM(R.audio, R.total), buf = ac.createBuffer(2, pcm.n, pcm.sr);
     buf.getChannelData(0).set(pcm.L); buf.getChannelData(1).set(pcm.R);
     srcNode = ac.createBufferSource(); srcNode.buffer = buf; const dst = ac.createMediaStreamDestination(); srcNode.connect(dst);
@@ -723,6 +726,7 @@ async function encodeRealtime(R, onProgress) {
   rec.stop(); await done;
   stream.getTracks().forEach(t => t.stop()); if (srcNode) try { srcNode.disconnect(); } catch {} // el contexto queda abierto para el próximo reel
   const mime = (rec.mimeType || type || "video/webm").split(";")[0];
+  R.recType = type || rec.mimeType || "?"; R.audioTracks = stream.getAudioTracks().length;
   return { blob: new Blob(chunks, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm" };
 }
 
@@ -730,10 +734,17 @@ async function encodeRealtime(R, onProgress) {
 export async function makeReel(srcs, opts = {}) {
   if (!reelSupported()) throw new Error("unsupported");
   const R = await buildReel(srcs, opts);
-  try { return await encodeWebCodecs(R, opts.onProgress); }
+  // info: diagnóstico que se muestra al invitado (si el reel lleva música y por qué camino se grabó)
+  const info = { music: !!R.audio, why: R.audioErr || (opts.audio ? "" : "este estilo no tiene canción") };
+  try { const out = await encodeWebCodecs(R, opts.onProgress); info.path = "A"; return { ...out, info }; }
   catch (e) {
     if (!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream)) throw e;
-    return await encodeRealtime(R, opts.onProgress);
+    info.fallback = (e && (e.message || e.name)) || "error";
+    const out = await encodeRealtime(R, opts.onProgress);
+    info.path = "B"; info.ac = R.acState || ""; info.rec = R.recType; info.tracks = R.audioTracks;
+    if (R.audio && R.acState && R.acState !== "running") { info.music = false; info.why = "el iPhone bloqueó el audio (" + R.acState + ")"; }
+    if (R.audio && !R.audioTracks) { info.music = false; info.why = "la grabación no tomó el audio"; }
+    return { ...out, info };
   }
 }
 
