@@ -13,7 +13,7 @@ export const firebaseConfig = {
 
 // 2) Textos que ven los invitados
 export const DJ_NAME = "Dj Jazz";                    // Tu nombre artístico
-export const EVENT_NAME = "FIESTA DIVISION FISCALIZACION EXTENSIVA - Bienvenidos";  // Nombre del evento
+export const EVENT_NAME = "FIESTA DIVISION FISCALIZACION EXTENSIVA - BIENVENID@S";  // Nombre del evento
 
 // Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.
 // Déjalo vacío ("") para desactivar este paso.
