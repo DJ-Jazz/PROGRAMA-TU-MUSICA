@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=43";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=43";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=44";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=44";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -178,8 +178,11 @@ $("dlg").addEventListener("close", async () => {
       tx.update(ref, { count: d.count + 1, voters: [...d.voters, uid], names: note ? [...d.names, note] : d.names, lastAt: serverTimestamp() });
       return "vote";
     });
-    requested.add(key); render();
+    requested.add(key);
     $("dmsg").value = "";
+    // Buscador en blanco, listo para buscar otra canción
+    $("q").value = ""; results = []; render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
     // Nunca se dice si ya sonó ni en qué lugar va: solo si alguien más la había pedido.
     if (res === "dup") return say("Ya habías pedido esta canción. ¡El DJ ya la tiene! 👍", "ok");
     if (res === "vote") return say("¡Alguien la pidió justo antes que tú! 🙌 El DJ ya la tiene. Si quieres, elige otra.", "ok");
