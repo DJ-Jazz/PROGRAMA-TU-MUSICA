@@ -1,10 +1,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, INSTAGRAM_USER } from "./config.js?v=34";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=34";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=34";
-import { makeQrPoster } from "./qr-poster.js?v=34";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, INSTAGRAM_USER } from "./config.js?v=35";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=35";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=35";
+import { makeQrPoster } from "./qr-poster.js?v=35";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -231,7 +231,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=34")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=35")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
@@ -340,7 +340,7 @@ $("clearPh").addEventListener("click", async () => {
   const [a, d] = await Promise.all([getDocs(collection(db, "photos")), getDocs(collection(db, "photoData"))]);
   const refs = [...a.docs, ...d.docs].map(x => x.ref);
   for (let i = 0; i < refs.length; i += 400) { const batch = writeBatch(db); refs.slice(i, i + 400).forEach(r => batch.delete(r)); await batch.commit(); }
-  await setDoc(doc(db, "settings", "reels"), { ids: [] });
+  await setDoc(doc(db, "settings", "reels"), { ids: [], clearedAt: serverTimestamp() }); // los celulares reinician su límite de fotos
   pdata.clear();
   $("phPmsg").className = "msg ok"; $("phPmsg").textContent = "Fotos borradas.";
 });

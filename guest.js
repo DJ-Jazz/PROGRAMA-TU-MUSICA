@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=34";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=34";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=35";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=35";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -191,7 +191,8 @@ $("dlg").addEventListener("close", async () => {
 // =================== FOTOS Y REELS ===================
 const phSay = (t, k = "") => { $("phmsg").textContent = t; $("phmsg").className = "msg " + k; };
 const PK = "ptc-ptimes";
-const ptimes = () => { try { return JSON.parse(localStorage.getItem(PK) || "[]").filter(x => Date.now() - x < PHOTO_LIMIT.minutes * 60000); } catch { return []; } };
+let clearedAt = 0; // hora en que el DJ borró todas las fotos (settings/reels.clearedAt)
+const ptimes = () => { try { return JSON.parse(localStorage.getItem(PK) || "[]").filter(x => Date.now() - x < PHOTO_LIMIT.minutes * 60000 && x > clearedAt); } catch { return []; } };
 
 // Reduce la foto en el celular antes de subirla (máx. 1280 px, JPEG) para que quepa y suba rápido
 async function shrink(file) {
@@ -250,7 +251,11 @@ function renderReels() {
     li.appendChild(b); ul.appendChild(li);
   }
 }
-onSnapshot(doc(db, "settings", "reels"), s => { approved = (s.exists() && s.data().ids) || []; renderReels(); }, () => {});
+onSnapshot(doc(db, "settings", "reels"), s => {
+  approved = (s.exists() && s.data().ids) || [];
+  const c = s.exists() && s.data().clearedAt; clearedAt = (c && c.toMillis) ? c.toMillis() : 0; // el DJ borró las fotos: el límite vuelve a cero
+  renderReels();
+}, () => {});
 $("phprog").textContent = "Cargando reels…"; // hasta que lleguen los datos (evita mostrar un conteo falso)
 
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
