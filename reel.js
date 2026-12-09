@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=36";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=37";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -660,8 +660,15 @@ async function encodeWebCodecs(R, onProgress) {
   let err = null;
   if (pcm) {
     let nAud = 0;
-    const ae = new AudioEncoder({ output: (c, m) => { nAud++; muxer.addAudioChunk(c, m); }, error: e => err = e });
-    ae.configure({ codec: "mp4a.40.2", sampleRate: pcm.sr, numberOfChannels: 2, bitrate: 192000 });
+    // Si el equipo no entrega la "ficha" del AAC (AudioSpecificConfig), la armamos: sin ella el MP4 queda con audio que no suena
+    const FI = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(pcm.sr);
+    const asc = new Uint8Array([(2 << 3) | (FI >> 1), ((FI & 1) << 7) | (2 << 3)]);
+    const ae = new AudioEncoder({ output: (c, m) => {
+      if (!nAud && FI >= 0 && !(m && m.decoderConfig && m.decoderConfig.description))
+        m = { ...(m || {}), decoderConfig: { codec: "mp4a.40.2", sampleRate: pcm.sr, numberOfChannels: 2, description: asc } };
+      nAud++; muxer.addAudioChunk(c, m);
+    }, error: e => err = e });
+    ae.configure({ codec: "mp4a.40.2", sampleRate: pcm.sr, numberOfChannels: 2, bitrate: 192000, aac: { format: "aac" } });
     const F = 4096;
     for (let i = 0; i < pcm.n; i += F) {
       const n = Math.min(F, pcm.n - i), data = new Float32Array(n * 2);
@@ -736,16 +743,42 @@ export async function makeReel(srcs, opts = {}) {
   const R = await buildReel(srcs, opts);
   // info: diagnóstico que se muestra al invitado (si el reel lleva música y por qué camino se grabó)
   const info = { music: !!R.audio, why: R.audioErr || (opts.audio ? "" : "este estilo no tiene canción") };
-  try { const out = await encodeWebCodecs(R, opts.onProgress); info.path = "A"; return { ...out, info }; }
-  catch (e) {
-    if (!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream)) throw e;
+  const canB = !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+  let outA = null;
+  try {
+    outA = await encodeWebCodecs(R, opts.onProgress); info.path = "A";
+    if (!R.audio) return { ...outA, info };
+    // Autoprueba: el celular "escucha" el video terminado. Si la música no suena, se graba por el otro camino.
+    const lv = await audioLevel(outA.blob); info.chkA = lv;
+    if (+lv > 0.005 || !canB) return { ...outA, info }; // "?" = el iPhone no pudo leer ese audio: también se rehace
+    info.fallback = lv === "?" ? "A ilegible" : "A mudo";
+  } catch (e) {
+    if (!canB) throw e;
     info.fallback = (e && (e.message || e.name)) || "error";
-    const out = await encodeRealtime(R, opts.onProgress);
-    info.path = "B"; info.ac = R.acState || ""; info.rec = R.recType; info.tracks = R.audioTracks;
-    if (R.audio && R.acState && R.acState !== "running") { info.music = false; info.why = "el iPhone bloqueó el audio (" + R.acState + ")"; }
-    if (R.audio && !R.audioTracks) { info.music = false; info.why = "la grabación no tomó el audio"; }
-    return { ...out, info };
   }
+  opts.onProgress && opts.onProgress(0);
+  const out = await encodeRealtime(R, opts.onProgress);
+  info.path = "B"; info.ac = R.acState || ""; info.rec = R.recType; info.tracks = R.audioTracks;
+  if (R.audio) {
+    const lv = await audioLevel(out.blob); info.chkB = lv;
+    if (R.acState && R.acState !== "running") { info.music = false; info.why = "el iPhone bloqueó el audio (" + R.acState + ")"; }
+    else if (!R.audioTracks) { info.music = false; info.why = "la grabación no tomó el audio"; }
+    else if (lv !== "?" && +lv <= 0.005) { info.music = false; info.why = "el audio quedó en silencio"; }
+  }
+  return { ...out, info };
+}
+// Nivel de sonido de un video ya grabado (RMS de la pista de audio). "?" si el equipo no puede analizarlo.
+async function audioLevel(blob) {
+  try {
+    const buf = await blob.arrayBuffer(), ac = getAC();
+    const ab = await Promise.race([
+      new Promise((ok, ko) => { const p = ac.decodeAudioData(buf, ok, ko); if (p && p.catch) p.catch(ko); }),
+      new Promise((_, ko) => setTimeout(() => ko(new Error("tiempo")), 20000))
+    ]);
+    const d = ab.getChannelData(0); let s = 0, n = 0;
+    for (let i = 0; i < d.length; i += 11) { s += d[i] * d[i]; n++; }
+    return n ? Math.sqrt(s / n).toFixed(3) : "0";
+  } catch { return "?"; }
 }
 
 // Miniatura de una plantilla (para el selector): un cuadro de la primera foto, como imagen JPEG

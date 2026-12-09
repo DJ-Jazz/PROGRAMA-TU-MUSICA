@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=36";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=36";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=37";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=37";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -323,7 +323,7 @@ async function buildChosenReel(id) {
       : (IS_IOS ? "¡Listo! Mantén presionado el video y elige «Guardar video» 🎶"
                 : "¡Listo! Toca «Descargar» y súbelo a tu historia 🎶");
     // Diagnóstico corto: confirma si el video lleva la canción (y por qué no, si falla)
-    if (info) $("reelState").textContent += info.music ? `  ·  🎵 Con música (${info.path}${info.fallback ? ", " + info.fallback : ""})` : `  ·  🔇 Sin música: ${info.why || "desconocido"} (${info.path}${info.fallback ? ", " + info.fallback : ""}${info.rec ? ", " + info.rec : ""})`;
+    if (info) $("reelState").textContent += info.music ? `  ·  🎵 Con música (${info.path}${info.fallback ? ", " + info.fallback : ""}${info.chkB || info.chkA ? ", nivel " + (info.chkB || info.chkA) : ""})` : `  ·  🔇 Sin música: ${info.why || "desconocido"} (${info.path}${info.fallback ? ", " + info.fallback : ""}${info.rec ? ", " + info.rec : ""})`;
   } catch {
     $("reelState").textContent = "No se pudo armar el reel. Intenta de nuevo o prueba otro estilo.";
     $("reelAgain").hidden = false;
