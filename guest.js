@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=38";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=38";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=39";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=39";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -235,7 +235,7 @@ $("pf").addEventListener("change", async e => {
   }
   if (!ok) return phSay("No se pudo subir la foto. Revisa tu conexión e intenta de nuevo.", "err");
   const extra = files.length > list.length ? ` (solo ${list.length} por ahora: máximo ${PHOTO_LIMIT.max} cada ${PHOTO_LIMIT.minutes} min)` : "";
-  phSay(`¡Listo! ${ok === 1 ? "Tu foto se subió" : ok + " fotos se subieron"} 📸 Una vez ${ok === 1 ? "aprobada, entrará" : "aprobadas, entrarán"} a los reels.${extra}`, "ok");
+  phSay(`¡Listo! ${ok === 1 ? "Tu foto se subió" : ok + " fotos se subieron"} 📸 Se está creando el reel; una vez se cargue, lo podrás descargar o compartir.${extra}`, "ok");
 });
 
 // Lista de reels: el DJ guarda en settings/reels el orden de las fotos aprobadas

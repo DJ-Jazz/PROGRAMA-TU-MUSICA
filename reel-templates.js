@@ -9,7 +9,7 @@
 //  layout       "full" (foto a pantalla completa) o "polaroid" (foto en tarjeta sobre fondo de color)
 //  motions      movimiento de cámara de cada foto: zoomIn, zoomOut, panL, panR, panUp, tilt, punch, sway,
 //               velocity (acelera de golpe en cada pulso y frena, con desenfoque de zoom)
-//  transitions  entre fotos: fade, whip, zoom, spin, iris, bars, leak, glitch, slideUp, slideL, pop, blur,
+//  transitions  entre fotos: fade, whip, zoom, spin, iris, bars, leak, glitch, slideUp, slideL, pop, blur, (CapCut) zoomIn, pushBlur, flip3d, shakeCut, filmBurn, lightSweep, starWipe, pixel, spinBlur, stretch,
 //               cube (cubo 3D), slash (corte diagonal con luz), split (se parte en dos), flash (destello blanco)
 //  accents      efectos en cada golpe: punch (zoom), shake (temblor px), rgb (separación de color px),
 //               jump (salto px), flashOnCut (destello blanco al cortar, 0..1), zoomBlur (desenfoque de zoom, 0..0.1)
@@ -27,7 +27,7 @@ export const TEMPLATES = [
     fonts: { title: "800 {s}px Archivo", body: "600 {s}px Archivo", script: "italic 700 {s}px 'Playfair Display'" },
     grade: { contrast: 1.08, sat: 1.04, warm: 0.07 },
     motions: ["zoomIn", "panR", "zoomOut", "panL", "tilt"],
-    transitions: ["iris", "leak", "bars", "zoom", "leak", "iris"],
+    transitions: ["starWipe", "filmBurn", "zoomIn", "lightSweep", "flip3d", "filmBurn", "starWipe"],
     accents: { punch: 0.02, flashOnCut: 0.22 },
     overlays: ["sparks", "leaks", "vignette", "goldFrame"],
     text: {
@@ -44,7 +44,7 @@ export const TEMPLATES = [
     fonts: { title: "900 {s}px Archivo", body: "800 {s}px Archivo", script: "italic 700 {s}px 'Playfair Display'" },
     grade: { contrast: 1.15, sat: 1.12, warm: 0.02 },
     motions: ["velocity", "velocity", "punch", "velocity", "zoomOut"],
-    transitions: ["cube", "slash", "flash", "split", "cube", "zoom", "slash"],
+    transitions: ["pushBlur", "shakeCut", "flip3d", "zoomIn", "pixel", "slash", "spinBlur"],
     accents: { punch: 0.05, shake: 10, rgb: 10, zoomBlur: 0.035, flashOnCut: 0.3 },
     overlays: ["grain", "vignette"],
     text: {
@@ -61,7 +61,7 @@ export const TEMPLATES = [
     fonts: { title: "800 {s}px Archivo", body: "800 {s}px Archivo", script: "800 {s}px Archivo" },
     grade: { contrast: 1.18, sat: 1.15, warm: -0.03 },
     motions: ["punch", "velocity", "panL", "punch", "velocity"],
-    transitions: ["glitch", "whip", "cube", "zoom", "slash", "spin"],
+    transitions: ["glitch", "shakeCut", "pushBlur", "zoomIn", "spinBlur", "pixel"],
     accents: { punch: 0.07, shake: 18, rgb: 16, zoomBlur: 0.025, flashOnCut: 0.4 },
     overlays: ["grain", "eq", "vignette"],
     text: {
@@ -78,7 +78,7 @@ export const TEMPLATES = [
     fonts: { title: "800 {s}px Archivo", body: "800 {s}px Archivo", script: "italic 700 {s}px 'Playfair Display'" },
     grade: { contrast: 1.06, sat: 1.18, warm: 0.05 },
     motions: ["sway", "zoomIn", "sway", "zoomOut", "sway"],
-    transitions: ["pop", "slideUp", "slideL", "bars", "pop", "slideUp"],
+    transitions: ["stretch", "pop", "flip3d", "pushBlur", "starWipe", "zoomIn"],
     accents: { punch: 0.035, jump: 16, flashOnCut: 0.15 },
     overlays: ["confetti"],
     text: {
@@ -95,7 +95,7 @@ export const TEMPLATES = [
     fonts: { title: "italic 700 {s}px 'Playfair Display'", body: "600 {s}px Archivo", script: "italic 700 {s}px 'Playfair Display'" },
     grade: { contrast: 0.94, sat: 0.82, warm: 0.1, lift: 0.06 },
     motions: ["zoomIn", "zoomOut", "panUp", "zoomIn", "tilt"],
-    transitions: ["blur", "leak", "fade", "blur", "leak", "blur"],
+    transitions: ["filmBurn", "lightSweep", "blur", "filmBurn", "zoomIn", "lightSweep"],
     accents: {},
     overlays: ["bokeh", "leaks", "grain", "vignette", "letterbox"],
     text: {

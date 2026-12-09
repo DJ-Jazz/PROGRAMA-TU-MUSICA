@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=38";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=39";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -271,6 +271,7 @@ export async function buildReel(srcs, opts = {}) {
   const MID = mk(270, 480), SM = mk(68, 120), mx = MID.getContext("2d"), sx = SM.getContext("2d");
   for (const c of [ctx, la, lb, mx, sx]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; }
   const ZB = mk(540, 960), zbx = ZB.getContext("2d"); // copia reducida para el desenfoque de zoom
+  const PX = mk(540, 960), pxx = PX.getContext("2d"); // para la transición "pixel"
   const blurOf = src => { mx.drawImage(src, 0, 0, 270, 480); sx.drawImage(MID, 0, 0, 68, 120); return SM; };
 
   // Precalculados: viñeta, grano, partículas
@@ -557,6 +558,91 @@ export async function buildReel(srcs, opts = {}) {
     flash: (x, a, b, p) => {
       const q = 1 - Math.abs(2 * p - 1); scaled(x, p < .5 ? a : b, 1 + .1 * q);
       x.fillStyle = `rgba(255,255,255,${Math.pow(q, 1.4)})`; x.fillRect(0, 0, W, H);
+    },
+    // ===== Transiciones estilo CapCut (v39): rápidas, con desenfoque de movimiento, destellos y sacudidas =====
+    // Zoom con giro: la foto se lanza hacia la cámara, destello, y la nueva aterriza con rebote
+    zoomIn: (x, a, b, p, d) => {
+      const N = 6;
+      if (p < .5) { const q = E.in(p * 2); for (let i = 0; i < N; i++) scaled(x, a, 1 + q * 1.9 + i * q * .13, d.dir * q * .09, 1 / (i + 1)); }
+      else { const r = (p - .5) * 2, q = 1 - E.out(r); for (let i = 0; i < N; i++) scaled(x, b, 1 + q * 1.4 + i * q * .1 - .04 * Math.sin(Math.PI * r), -d.dir * q * .09, 1 / (i + 1)); }
+      const f = Math.pow(1 - Math.abs(p - .5) * 2, 3) * .75; if (f > .01) { x.fillStyle = `rgba(255,255,255,${f})`; x.fillRect(0, 0, W, H); }
+    },
+    // Empuje con desenfoque: las dos fotos se deslizan juntas a toda velocidad (aceleración exponencial)
+    pushBlur: (x, a, b, p, d) => {
+      const e = p < .5 ? Math.pow(2, 20 * p - 10) / 2 : (2 - Math.pow(2, -20 * p + 10)) / 2;
+      const ax = d.axis === "x", size = ax ? W : H, off = e * size, bl = Math.sin(Math.PI * p) * size * .22, N = 8;
+      const draw = (L, base) => { for (let i = 0; i < N; i++) { x.globalAlpha = 1 / (i + 1); const o = (base + (i / (N - 1) - .5) * bl) * d.dir; x.drawImage(L, ax ? o : 0, ax ? 0 : o); } x.globalAlpha = 1; };
+      draw(a, -off); draw(b, size - off);
+      const g = Math.sin(Math.PI * p); if (g > .3) { x.save(); x.globalCompositeOperation = "lighter"; x.globalAlpha = .12 * g; x.drawImage(b, 24 * g, 0); x.drawImage(b, -24 * g, 0); x.restore(); }
+    },
+    // Volteo 3D: la foto gira como una tarjeta y por detrás aparece la siguiente
+    flip3d: (x, a, b, p, d) => {
+      const e = E.inOut(p), ang = e * Math.PI, c = Math.cos(ang), L = c > 0 ? a : b, sx = Math.max(.002, Math.abs(c)), S = 1 - .2 * Math.sin(Math.PI * p);
+      x.drawImage(blurOf(c > 0 ? a : b), 0, 0, W, H); x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(0, 0, W, H);
+      x.save(); x.translate(W / 2, H / 2); x.scale(S, S); x.transform(sx, .16 * Math.sin(ang) * d.dir * (c > 0 ? 1 : -1), 0, 1, 0, 0);
+      x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 60; x.drawImage(L, -W / 2, -H / 2); x.shadowColor = "transparent";
+      x.fillStyle = `rgba(0,0,0,${(.6 * (1 - sx)).toFixed(3)})`; x.fillRect(-W / 2, -H / 2, W, H); x.restore();
+    },
+    // Sacudida: corte seco en el golpe con temblor de cámara, doble imagen y destello
+    shakeCut: (x, a, b, p) => {
+      const L = p < .5 ? a : b, q = p < .5 ? E.in(p * 2) : 1 - E.out((p - .5) * 2), amp = 80 * q;
+      x.save(); x.translate(W / 2 + (Rf() - .5) * 2 * amp, H / 2 + (Rf() - .5) * 2 * amp); x.rotate((Rf() - .5) * .08 * q); const sc = 1 + .14 * q; x.scale(sc, sc);
+      x.drawImage(L, -W / 2, -H / 2);
+      if (q > .05) { x.globalCompositeOperation = "lighter"; x.globalAlpha = .2 * q; x.drawImage(L, -W / 2 + 34 * q, -H / 2); x.drawImage(L, -W / 2 - 34 * q, -H / 2 + 10 * q); }
+      x.restore();
+      const f = Math.pow(1 - Math.abs(p - .5) * 2, 6) * .85; if (f > .01) { x.fillStyle = `rgba(255,255,255,${f})`; x.fillRect(0, 0, W, H); }
+    },
+    // Quemado de película: una luz naranja y blanca "quema" la foto y deja ver la siguiente
+    filmBurn: (x, a, b, p, d) => {
+      x.drawImage(a, 0, 0); const m = clamp((p - .35) / .3); if (m > 0) { x.globalAlpha = m * m * (3 - 2 * m); x.drawImage(b, 0, 0); x.globalAlpha = 1; }
+      const q = Math.sin(Math.PI * p); if (q < .01) return;
+      x.save(); x.globalCompositeOperation = "screen";
+      for (let i = 0; i < 2; i++) {
+        const cx = d.dir > 0 ? lerp(-200, W + 200, p * (i ? .8 : 1)) : lerp(W + 200, -200, p * (i ? .8 : 1)), cy = H * (i ? .25 : .7) - p * H * .15, r = 500 + 1500 * q;
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, `rgba(255,250,225,${q})`); g.addColorStop(.25, `rgba(255,175,60,${.9 * q})`); g.addColorStop(.6, `rgba(210,50,10,${.5 * q})`); g.addColorStop(1, "rgba(120,0,0,0)");
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+      }
+      x.restore();
+      const w = Math.pow(q, 3) * .55; if (w > .01) { x.fillStyle = `rgba(255,244,220,${w})`; x.fillRect(0, 0, W, H); }
+    },
+    // Barrido de luz: una franja brillante en diagonal cruza la pantalla y cambia la foto a su paso
+    lightSweep: (x, a, b, p, d) => {
+      const e = E.inOut(p), big = Math.hypot(W, H), ang = -28 * DEG * d.dir, edge = lerp(-big / 2 - 300, big / 2 + 300, e);
+      x.drawImage(a, 0, 0);
+      x.save(); x.translate(W / 2, H / 2); x.rotate(ang); x.beginPath(); x.rect(-big, -big, big + edge, 2 * big); x.clip(); x.rotate(-ang); x.drawImage(b, -W / 2, -H / 2); x.restore();
+      x.save(); x.translate(W / 2, H / 2); x.rotate(ang); x.globalCompositeOperation = "screen";
+      const g = x.createLinearGradient(edge - 320, 0, edge + 120, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.75, C.accent); g.addColorStop(.92, "rgba(255,255,255,.95)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.globalAlpha = Math.sin(Math.PI * p); x.fillStyle = g; x.fillRect(edge - 320, -big, 440, 2 * big); x.restore();
+    },
+    // Estrella: la nueva foto se abre desde el centro con forma de estrella dorada que gira
+    starWipe: (x, a, b, p) => {
+      x.drawImage(a, 0, 0); const r = E.in(p) * 2700, rot = p * 1.4;
+      const star = () => { x.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * .45 : r, an = rot + i * Math.PI / 5 - Math.PI / 2; x.lineTo(W / 2 + rr * Math.cos(an), H / 2 + rr * Math.sin(an)); } x.closePath(); };
+      if (r > 2) { x.save(); star(); x.clip(); x.drawImage(b, 0, 0); x.restore();
+        x.save(); star(); x.strokeStyle = C.accent; x.lineWidth = 12; x.shadowColor = C.accent; x.shadowBlur = 40; x.globalAlpha = 1 - p * .5; x.stroke(); x.restore(); }
+    },
+    // Pixelado: la foto se deshace en cuadritos y se rearma ya cambiada
+    pixel: (x, a, b, p) => {
+      const q = 1 - Math.abs(p - .5) * 2, L = p < .5 ? a : b, bs = 2 + Math.round(Math.pow(q, 1.4) * 70);
+      if (q < .04) { x.drawImage(L, 0, 0); return; }
+      const w = Math.max(1, Math.round(W / bs)), h = Math.max(1, Math.round(H / bs));
+      pxx.imageSmoothingEnabled = true; pxx.clearRect(0, 0, w, h); pxx.drawImage(L, 0, 0, w, h);
+      x.save(); x.imageSmoothingEnabled = false; x.drawImage(PX, 0, 0, w, h, 0, 0, W, H); x.restore();
+      const f = Math.pow(q, 8) * .5; if (f > .01) { x.fillStyle = `rgba(255,255,255,${f})`; x.fillRect(0, 0, W, H); }
+    },
+    // Giro con desenfoque: gira y se aleja con estela, la nueva entra girando al revés
+    spinBlur: (x, a, b, p, d) => {
+      const N = 7;
+      if (p < .5) { const q = E.in(p * 2); for (let i = 0; i < N; i++) scaled(x, a, 1 + q * .9, d.dir * (q * 1.1 + i * q * .07), 1 / (i + 1)); }
+      else { const q = 1 - E.out((p - .5) * 2); for (let i = 0; i < N; i++) scaled(x, b, 1 + q * .9, -d.dir * (q * 1.1 + i * q * .07), 1 / (i + 1)); }
+      const f = Math.pow(1 - Math.abs(p - .5) * 2, 4) * .5; if (f > .01) { x.fillStyle = `rgba(255,255,255,${f})`; x.fillRect(0, 0, W, H); }
+    },
+    // Elástico: la foto sale estirándose de lado y la nueva entra con rebote
+    stretch: (x, a, b, p, d) => {
+      x.drawImage(blurOf(p < .5 ? a : b), 0, 0, W, H);
+      if (p < .5) { const q = E.in(p * 2); for (let i = 0; i < 4; i++) { x.save(); x.globalAlpha = 1 / (i + 1); x.translate(W / 2 - d.dir * (q * W * 1.1 + i * q * 40), H / 2); x.scale(1 + .7 * q, 1 - .2 * q); x.drawImage(a, -W / 2, -H / 2); x.restore(); } }
+      else { const r = (p - .5) * 2, q = 1 - E.back(r); for (let i = 0; i < 4; i++) { x.save(); x.globalAlpha = 1 / (i + 1); x.translate(W / 2 + d.dir * (q * W * 1.1 + i * q * 40), H / 2); const sq = .12 * Math.sin(Math.PI * r); x.scale(1 + .5 * Math.max(0, q) - sq, 1 - .15 * Math.max(0, q) + sq); x.drawImage(b, -W / 2, -H / 2); x.restore(); } }
     },
     blur: (x, a, b, p) => {
       TR.fade(x, a, b, p); const k = Math.sin(Math.PI * p);
