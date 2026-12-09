@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=44";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=44";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=45";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=45";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -14,6 +14,7 @@ const db = getFirestore(app);
 
 let uid = null, open = true, current = null, results = [];
 const requested = new Set(); // claves de canciones que ya están en la lista
+const mine = new Set(); // de esas, las que pidió este celular
 
 // Clave de la canción: mismo artista principal + mismo título (sin "(feat…)", "- Remastered", tildes, etc.)
 // Así dos versiones de la misma canción cuentan como una sola.
@@ -84,8 +85,9 @@ function render() {
     if (t.trackExplicitness === "explicit") tt.appendChild(el("span", "badge", "E"));
     box.append(tt, el("div", "a", t.artistName));
     const done = requested.has(keyOf(t));
-    if (done) box.appendChild(el("div", "taken", "✓ Ya la pidieron: el DJ ya la tiene"));
-    const b = el("button", done ? "ghost" : null, done ? "Ya pedida" : "Incluir"); b.type = "button"; b.dataset.i = i; b.disabled = done;
+    const own = mine.has(keyOf(t));
+    if (done) box.appendChild(el("div", "taken", own ? "✓ Ya la pediste: el DJ ya la tiene" : "✓ Otro invitado ya la pidió: el DJ ya la tiene"));
+    const b = el("button", done ? "ghost" : null, done ? (own ? "Pedida ✓" : "Ya pedida") : "Incluir"); b.type = "button"; b.dataset.i = i; b.disabled = done;
     li.append(img, box, b); ul.appendChild(li);
   });
 }
@@ -96,7 +98,7 @@ async function markRequested() {
   const keys = [...new Set(results.map(keyOf))].filter(k => !requested.has(k));
   const snaps = await Promise.all(keys.map(k => getDoc(doc(db, "requests", k)).catch(() => null)));
   let changed = false;
-  snaps.forEach((s, i) => { if (s && s.exists()) { requested.add(keys[i]); changed = true; } });
+  snaps.forEach((s, i) => { if (s && s.exists()) { requested.add(keys[i]); if ((s.data().voters || []).includes(uid)) mine.add(keys[i]); changed = true; } });
   if (changed) render();
 }
 
@@ -178,7 +180,7 @@ $("dlg").addEventListener("close", async () => {
       tx.update(ref, { count: d.count + 1, voters: [...d.voters, uid], names: note ? [...d.names, note] : d.names, lastAt: serverTimestamp() });
       return "vote";
     });
-    requested.add(key);
+    requested.add(key); mine.add(key);
     $("dmsg").value = "";
     // Buscador en blanco, listo para buscar otra canción
     $("q").value = ""; results = []; render();
