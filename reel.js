@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=33";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=34";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -155,12 +155,25 @@ function animText(x, str, cx, y, o) {
 }
 
 // ---------- audio opcional: tempo y fase de los golpes ----------
+// iPhone (Safari) solo deja sonar el audio si se activa dentro del mismo toque del usuario.
+// unlockAudio() se llama en el toque (antes de cualquier espera) y deja un contexto de audio activo para todo el reel.
+let sharedAC = null;
+function getAC() {
+  if (sharedAC && sharedAC.state !== "closed") return sharedAC;
+  const AC = window.AudioContext || window.webkitAudioContext; sharedAC = new AC(); return sharedAC;
+}
+export function unlockAudio() {
+  try {
+    const ac = getAC();
+    if (ac.state !== "running") ac.resume().catch(() => {});
+    const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0);
+  } catch {}
+}
 async function loadAudio(a, total0) {
   const res = await fetch(a.src); if (!res.ok) throw new Error("audio");
   const buf = await res.arrayBuffer();
-  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
-  const ab = await new Promise((ok, ko) => ac.decodeAudioData(buf, ok, ko));
-  try { ac.close(); } catch {}
+  const ac = getAC();
+  const ab = await new Promise((ok, ko) => { const p = ac.decodeAudioData(buf, ok, ko); if (p && p.catch) p.catch(ko); });
   const sr = ab.sampleRate, L = ab.getChannelData(0), R = ab.numberOfChannels > 1 ? ab.getChannelData(1) : L;
   const start = Math.max(0, a.start || 0), s0 = Math.floor(start * sr), hop = 512;
   const n = Math.floor(Math.min(L.length - s0, 30 * sr) / hop);
@@ -226,7 +239,9 @@ export async function buildReel(srcs, opts = {}) {
   const R0 = rng(seed);
 
   let audio = null, bpm = tpl.bpm;
-  if (opts.audio && opts.audio.src) { try { audio = await loadAudio(opts.audio); bpm = audio.bpm; } catch { audio = null; } }
+  if (opts.audio && opts.audio.src) {
+    for (let k = 0; k < 2 && !audio; k++) { try { audio = await loadAudio(opts.audio); bpm = audio.bpm; } catch { audio = null; } } // un reintento si falla la descarga
+  }
   const SPB = 60 / bpm;
 
   // Línea de tiempo en tiempos (beats): portada, fotos, cierre
@@ -629,7 +644,9 @@ async function encodeWebCodecs(R, onProgress) {
   let pcm = null, aac = false;
   if (R.audio) {
     pcm = slicePCM(R.audio, R.total);
-    try { aac = window.AudioEncoder && (await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: pcm.sr, numberOfChannels: 2, bitrate: 192000 })).supported; } catch { aac = false; }
+    const okAac = async sr => { try { return !!(window.AudioEncoder && (await AudioEncoder.isConfigSupported({ codec: "mp4a.40.2", sampleRate: sr, numberOfChannels: 2, bitrate: 192000 })).supported); } catch { return false; } };
+    aac = await okAac(pcm.sr);
+    if (!aac && pcm.sr !== 48000 && await okAac(48000)) { pcm = resamplePCM(pcm, 48000); aac = true; } // algunos equipos solo codifican AAC a 48 kHz
     if (!aac) throw new Error("noaac");
   }
   const { Muxer, ArrayBufferTarget } = await import(MUX_URL);
@@ -640,7 +657,8 @@ async function encodeWebCodecs(R, onProgress) {
   });
   let err = null;
   if (pcm) {
-    const ae = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => err = e });
+    let nAud = 0;
+    const ae = new AudioEncoder({ output: (c, m) => { nAud++; muxer.addAudioChunk(c, m); }, error: e => err = e });
     ae.configure({ codec: "mp4a.40.2", sampleRate: pcm.sr, numberOfChannels: 2, bitrate: 192000 });
     const F = 4096;
     for (let i = 0; i < pcm.n; i += F) {
@@ -650,6 +668,7 @@ async function encodeWebCodecs(R, onProgress) {
       ae.encode(ad); ad.close();
     }
     await ae.flush(); ae.close();
+    if (err || !nAud) throw err || new Error("noaudio"); // sin audio codificado: se graba por el otro camino, con música
   }
   const ve = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: e => err = e });
   ve.configure({ codec, width: W, height: H, bitrate: 8_000_000, framerate: FPS, latencyMode: "quality" });
@@ -666,16 +685,24 @@ async function encodeWebCodecs(R, onProgress) {
   muxer.finalize();
   return { blob: new Blob([muxer.target.buffer], { type: "video/mp4" }), ext: "mp4" };
 }
-function pickType() {
-  const types = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+function resamplePCM(p, sr) {
+  const n = Math.round(p.n * sr / p.sr), L = new Float32Array(n), R = new Float32Array(n), k = p.sr / sr;
+  for (let i = 0; i < n; i++) { const x = i * k, j = Math.floor(x), f = x - j; L[i] = (p.L[j] || 0) * (1 - f) + (p.L[j + 1] || 0) * f; R[i] = (p.R[j] || 0) * (1 - f) + (p.R[j + 1] || 0) * f; }
+  return { L, R, sr, n };
+}
+function pickType(withAudio) {
+  // Con música solo sirven formatos que lleven audio (un "codecs=avc1" sin mp4a deja el video mudo)
+  const types = withAudio
+    ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
   return types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
 }
 async function encodeRealtime(R, onProgress) {
   R.frame(0, 0);
-  const type = pickType(), stream = R.canvas.captureStream(FPS);
+  const type = pickType(!!R.audio), stream = R.canvas.captureStream(FPS);
   let ac = null, srcNode = null;
   if (R.audio) {
-    const AC = window.AudioContext || window.webkitAudioContext; ac = new AC();
+    ac = getAC(); try { await ac.resume(); } catch {} // ya desbloqueado en el toque (unlockAudio)
     const pcm = slicePCM(R.audio, R.total), buf = ac.createBuffer(2, pcm.n, pcm.sr);
     buf.getChannelData(0).set(pcm.L); buf.getChannelData(1).set(pcm.R);
     srcNode = ac.createBufferSource(); srcNode.buffer = buf; const dst = ac.createMediaStreamDestination(); srcNode.connect(dst);
@@ -694,7 +721,7 @@ async function encodeRealtime(R, onProgress) {
     }, 1000 / FPS);
   });
   rec.stop(); await done;
-  stream.getTracks().forEach(t => t.stop()); if (ac) try { ac.close(); } catch {}
+  stream.getTracks().forEach(t => t.stop()); if (srcNode) try { srcNode.disconnect(); } catch {} // el contexto queda abierto para el próximo reel
   const mime = (rec.mimeType || type || "video/webm").split(";")[0];
   return { blob: new Blob(chunks, { type: mime }), ext: mime.includes("mp4") ? "mp4" : "webm" };
 }
