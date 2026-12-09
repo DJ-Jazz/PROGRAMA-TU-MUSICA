@@ -1,12 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES } from "./config.js?v=32";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=32";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=32";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, INSTAGRAM_USER } from "./config.js?v=33";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=33";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=33";
+import { makeQrPoster } from "./qr-poster.js?v=33";
 
 const $ = id => document.getElementById(id);
-$("ev").textContent = EVENT_NAME; $("qre").textContent = EVENT_NAME;
+$("ev").textContent = EVENT_NAME;
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -230,7 +231,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=32")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=33")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
@@ -345,9 +346,17 @@ $("clearPh").addEventListener("click", async () => {
 });
 
 // ---------- QR ----------
-let qrMade = false;
-$("qrBtn").addEventListener("click", () => {
+// Póster estilo Canva: el mismo diseño se ve en pantalla y se descarga para imprimir
+let qrCanvas = null;
+$("qrBtn").addEventListener("click", async () => {
   $("qr").hidden = false; $("qrurl").textContent = guestUrl;
-  if (!qrMade && window.QRCode) { new window.QRCode($("qrbox"), { text: guestUrl, width: 420, height: 420, correctLevel: window.QRCode.CorrectLevel.M }); qrMade = true; }
+  if (!qrCanvas && window.QRCode) {
+    qrCanvas = await makeQrPoster({ url: guestUrl, eventName: EVENT_NAME, instagram: INSTAGRAM_USER });
+    $("qrbox").replaceChildren(qrCanvas);
+  }
+});
+$("qrDl").addEventListener("click", () => {
+  if (!qrCanvas) return;
+  qrCanvas.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "QR-programa-tu-musica.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }, "image/png");
 });
 $("qrClose").addEventListener("click", () => $("qr").hidden = true);

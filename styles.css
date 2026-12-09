@@ -114,3 +114,7 @@ dialog label input{margin-top:4px}
 .pcard img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#24211b;display:block}
 .pcard .pa{display:flex;gap:6px;padding:8px}
 .pcard .pa button{flex:1;min-height:38px;padding:0 8px;font-size:13px}
+/* Póster del QR (v=33): se ajusta a la pantalla sin recortarse */
+.qr #qrbox.qrposter{background:none;padding:0;border:0;border-radius:0;line-height:0}
+.qr #qrbox.qrposter canvas{display:block;width:auto!important;height:auto!important;max-width:min(92vw,620px);max-height:calc(100vh - 150px);border-radius:22px;box-shadow:0 10px 60px rgba(255,194,26,.18)}
+.qr .qracts{justify-content:center;gap:10px;flex-wrap:wrap}
