@@ -3,7 +3,7 @@
 // con los cortes, golpes y textos sincronizados al tempo (BPM) de la plantilla o de la pista de audio.
 // Salida: MP4 H.264 con WebCodecs + mp4-muxer (más rápido que tiempo real, sin saltos de cuadros);
 // si el navegador no lo permite, se graba en tiempo real con MediaRecorder (MP4 o WebM).
-import { TEMPLATES, getTemplate } from "./reel-templates.js?v=37";
+import { TEMPLATES, getTemplate } from "./reel-templates.js?v=38";
 export { TEMPLATES };
 
 const W = 1080, H = 1920, FPS = 30;
@@ -28,7 +28,10 @@ const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; 
 const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = ko; i.src = src; });
 // Todas las letras de los reels en Times New Roman (se conserva el peso y la cursiva de cada plantilla)
 const FAMILY = "'Times New Roman', Times, 'Liberation Serif', Tinos, serif";
-const fnt = (tpl, s) => tpl.replace("{s}", Math.round(s)).replace(/(\d+px)\s.*$/,"$1 " + FAMILY);
+// Mensajes de cada foto: letra con serifas más fina (Playfair Display cursiva), más pequeña y abajo para no tapar caras
+const CAPFONT = "italic 700 {s}px CAPFAM", CAPFAM = "'Playfair Display', Georgia, 'Times New Roman', serif";
+const fnt = (tpl, s) => tpl.includes("CAPFAM") ? tpl.replace("{s}", Math.round(s)).replace("CAPFAM", CAPFAM)
+  : tpl.replace("{s}", Math.round(s)).replace(/(\d+px)\s.*$/,"$1 " + FAMILY);
 const yieldNow = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 const DEG = Math.PI / 180;
 
@@ -335,9 +338,9 @@ export async function buildReel(srcs, opts = {}) {
     x.save(); x.translate(0, -chh / 2 + 4); x.rotate(-3 * DEG); x.fillStyle = "rgba(0,194,168,.75)"; x.fillRect(-90, -24, 180, 48); x.restore(); // cinta
     const cap = CAPS[s.i % CAPS.length];
     if (cap) {
-      const { size: sz, lines } = wrapFit(x, cap, tpl.fonts.body, iw - 40, T.size, 2, 44);
+      const { size: sz, lines } = wrapFit(x, cap, CAPFONT, iw - 40, T.size, 2, 34);
       const cy = -chh / 2 + pad + ih + 100 - (lines.length - 1) * sz * .42; // el texto queda en el borde blanco, sin tapar la foto
-      lines.forEach((ln, li) => animText(x, ln, 0, cy + li * sz * 1.08, { font: tpl.fonts.body, size: sz, color: C.ink, style: "pop", t: lt - .15 - li * .12, outT: (s.t1 - s.t0) - .2 - li * .12, stagger: .025 }));
+      lines.forEach((ln, li) => animText(x, ln, 0, cy + li * sz * 1.08, { font: CAPFONT, size: sz, color: C.ink, style: "pop", t: lt - .15 - li * .12, outT: (s.t1 - s.t0) - .2 - li * .12, stagger: .025 }));
     }
     x.restore();
   }
@@ -373,7 +376,7 @@ export async function buildReel(srcs, opts = {}) {
   function drawKinetic(x, cap, lt, dur, font, y0) {
     if (lt < 0) return;
     const str = T.upper ? cap.toUpperCase() : cap;
-    const { size, lines } = wrapFit(x, str, font, W - 140, T.size, 2, 60);
+    const { size, lines } = wrapFit(x, str, font, W - 140, T.size, 2, 40);
     x.save(); x.font = fnt(font, size); x.textBaseline = "alphabetic"; x.textAlign = "left"; x.lineJoin = "round";
     const sp = x.measureText(" ").width, words = [];
     lines.forEach((ln, li) => {
@@ -398,15 +401,18 @@ export async function buildReel(srcs, opts = {}) {
   }
   function drawCaption(x, s, lt) {
     const cap = CAPS[s.i % CAPS.length]; if (!cap) return;
-    const dur = s.t1 - s.t0, font = tpl.fonts[T.font] || T.font, maxW = W - 140, y0 = H * (T.y || .8);
+    const dur = s.t1 - s.t0, font = CAPFONT, maxW = W - 140, y0 = H * (T.y || .86);
+    // franja oscura suave abajo para que el mensaje se lea sin tapar la foto
+    if (lt >= 0 && lt < dur) { const a = clamp(lt / .3) * clamp((dur - lt) / .3), g = x.createLinearGradient(0, H * .7, 0, H);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0," + (.6 * a).toFixed(3) + ")"); x.fillStyle = g; x.fillRect(0, H * .7, W, H * .3); }
     if (T.style === "kinetic") return drawKinetic(x, cap, lt, dur, font, y0);
     const base = { font, color: col(T.color), style: T.style, glow: T.glow, r: Rf, accent: C.accent, accent2: C.accent2, stroke: T.stroke, strokeColor: T.strokeColor };
     if (T.byBeat) {
-      const { size: sz, lines } = wrapFit(x, T.upper ? cap.toUpperCase() : cap, font, maxW, T.size, 2, 60);
+      const { size: sz, lines } = wrapFit(x, T.upper ? cap.toUpperCase() : cap, font, maxW, T.size, 2, 40);
       const top = y0 - (lines.length - 1) * sz * .55;
       lines.forEach((w, i) => { const st = i * SPB * Math.min(1, dur / SPB / lines.length); animText(x, w, W / 2, top + i * sz * 1.05, { ...base, size: sz, t: lt - st, outT: dur - .12 - st }); });
     } else {
-      const { size: sz, lines } = wrapFit(x, cap, font, maxW, T.size, 2, 56);
+      const { size: sz, lines } = wrapFit(x, cap, font, maxW, T.size, 2, 40);
       const top = y0 - (lines.length - 1) * sz * 1.08;
       lines.forEach((ln, li) => animText(x, ln, W / 2, top + li * sz * 1.08, { ...base, size: sz, t: lt - .12 - li * .15, outT: dur - .25 }));
     }

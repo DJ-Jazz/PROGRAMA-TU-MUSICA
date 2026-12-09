@@ -31,7 +31,7 @@ export const TEMPLATES = [
     accents: { punch: 0.02, flashOnCut: 0.22 },
     overlays: ["sparks", "leaks", "vignette", "goldFrame"],
     text: {
-      intro: "rise", style: "rise", font: "script", size: 104, y: 0.80, color: "text", glow: "rgba(255,194,26,.55)",
+      intro: "rise", style: "rise", font: "script", size: 66, y: 0.87, color: "text", glow: "rgba(255,194,26,.55)",
       caps: ["Una noche", "para recordar", "Brindemos", "por lo que viene", "Juntos", "celebramos", "este gran año", "¡Salud! 🥂"]
     },
     outro: ["¡Gracias", "por venir!"]
@@ -48,7 +48,7 @@ export const TEMPLATES = [
     accents: { punch: 0.05, shake: 10, rgb: 10, zoomBlur: 0.035, flashOnCut: 0.3 },
     overlays: ["grain", "vignette"],
     text: {
-      intro: "stamp", style: "kinetic", font: "title", size: 150, y: 0.74, stroke: 12, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)",
+      intro: "stamp", style: "kinetic", font: "title", size: 76, y: 0.87, stroke: 6, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)",
       caps: ["Esta noche", "es nuestra", "Todos", "a bailar", "Que no", "pare", "La mejor", "fiesta 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
@@ -65,7 +65,7 @@ export const TEMPLATES = [
     accents: { punch: 0.07, shake: 18, rgb: 16, zoomBlur: 0.025, flashOnCut: 0.4 },
     overlays: ["grain", "eq", "vignette"],
     text: {
-      intro: "glitch", style: "stamp", font: "title", size: 190, y: 0.62, stroke: 10, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true,
+      intro: "glitch", style: "stamp", font: "title", size: 80, y: 0.87, stroke: 5, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true,
       caps: ["La fiesta", "no para", "Manos", "arriba", "Puro", "sabor", "Que siga", "¡Dale! 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
@@ -82,7 +82,7 @@ export const TEMPLATES = [
     accents: { punch: 0.035, jump: 16, flashOnCut: 0.15 },
     overlays: ["confetti"],
     text: {
-      intro: "pop", style: "pop", font: "body", size: 92, color: "ink",
+      intro: "pop", style: "pop", font: "body", size: 60, color: "ink",
       caps: ["¡Qué viva", "la fiesta!", "Sabor", "y alegría", "Cali", "se goza", "¡A bailar!", "¡A gozar! 🎉"]
     },
     outro: ["¡Gracias", "por venir!"]
@@ -99,7 +99,7 @@ export const TEMPLATES = [
     accents: {},
     overlays: ["bokeh", "leaks", "grain", "vignette", "letterbox"],
     text: {
-      intro: "fadeup", style: "fadeup", font: "script", size: 96, y: 0.80, color: "text", glow: "rgba(0,0,0,.6)",
+      intro: "fadeup", style: "fadeup", font: "script", size: 64, y: 0.87, color: "text", glow: "rgba(0,0,0,.6)",
       caps: ["Momentos", "que se quedan", "Risas", "y abrazos", "Un año", "de historias", "juntos", "Esta noche ♡"]
     },
     outro: ["Gracias", "por compartirlo"]
