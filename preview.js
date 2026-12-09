@@ -1,6 +1,6 @@
 // Preescucha de 30 s de una canción pedida, antes de mandarla al Jam de Spotify.
 // Usa los fragmentos públicos de iTunes y, si no hay, los de Deezer (Spotify ya no los da a apps nuevas).
-import { COUNTRY } from "./config.js?v=42";
+import { COUNTRY } from "./config.js?v=43";
 
 function jsonp(url) {
   return new Promise((resolve, reject) => {

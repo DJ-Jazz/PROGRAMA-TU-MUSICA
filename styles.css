@@ -118,3 +118,13 @@ dialog label input{margin-top:4px}
 .qr #qrbox.qrposter{background:none;padding:0;border:0;border-radius:0;line-height:0}
 .qr #qrbox.qrposter canvas{display:block;width:auto!important;height:auto!important;max-width:min(92vw,620px);max-height:calc(100vh - 150px);border-radius:22px;box-shadow:0 10px 60px rgba(255,194,26,.18)}
 .qr .qracts{justify-content:center;gap:10px;flex-wrap:wrap}
+/* Artistas invitados (página de invitados, después de los reels) */
+.artists{margin-top:22px;padding:22px 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center}
+.artists h2{font-size:24px;font-weight:800;letter-spacing:.5px}
+.argroup{margin-top:16px}
+.argroup h3{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--coral)}
+.artist{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px auto 0;max-width:320px;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#121110;color:var(--ink);font-weight:700;text-decoration:none}
+.artist:hover,.artist:focus-visible{border-color:var(--coral)}
+.artist .ig{width:22px;height:22px;border-radius:7px;flex:none;background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fd5949 45%,#d6249f 60%,#285AEB 90%);position:relative}
+.artist .ig::before{content:"";position:absolute;inset:5px;border:2px solid #fff;border-radius:50%}
+.artist .ig::after{content:"";position:absolute;top:3px;right:3px;width:3px;height:3px;border-radius:50%;background:#fff}
