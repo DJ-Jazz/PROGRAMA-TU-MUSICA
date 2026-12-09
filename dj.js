@@ -1,10 +1,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, INSTAGRAM_USER } from "./config.js?v=41";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=41";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=41";
-import { makeQrPoster } from "./qr-poster.js?v=41";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, INSTAGRAM_USER } from "./config.js?v=42";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=42";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=42";
+import { makeQrPoster } from "./qr-poster.js?v=42";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -231,7 +231,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=41")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=42")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
@@ -335,8 +335,59 @@ $("pgrid").addEventListener("click", async e => {
   } catch { b.disabled = false; $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudo actualizar la foto. Revisa la conexión."; }
 });
 
+// ---------- Descargar todas las fotos en un .zip (sin librerías: zip "store", las JPG ya vienen comprimidas) ----------
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) { // files: [{name, data: Uint8Array}]
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
+    parts.push(h, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c, nm); off += 30 + nm.length + sz;
+  }
+  const cs = cen.reduce((s, p) => s + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: "application/zip" });
+}
+const dataUrlBytes = u => { const b = atob(u.split(",")[1] || ""), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+// Descarga todas las fotos (aprobadas, por aprobar y descartadas). Devuelve cuántas guardó.
+async function downloadAllPhotos(tag = "fotos-fiesta") {
+  const say = (t, c = "") => { $("phPmsg").className = "msg " + c; $("phPmsg").textContent = t; };
+  say("Preparando las fotos…");
+  const [a, d] = await Promise.all([getDocs(collection(db, "photos")), getDocs(collection(db, "photoData"))]);
+  const meta = new Map(a.docs.map(x => [x.id, x.data()])), files = [], pad = n => String(n).padStart(2, "0");
+  const lab = { approved: "aprobada", pending: "por-aprobar", rejected: "descartada" };
+  const docs = d.docs.map(x => ({ id: x.id, url: x.data().data, m: meta.get(x.id) || {} }))
+    .sort((x, y) => ((x.m.at && x.m.at.toMillis()) || 0) - ((y.m.at && y.m.at.toMillis()) || 0));
+  docs.forEach((p, i) => {
+    if (typeof p.url !== "string" || !p.url.startsWith("data:")) return;
+    const t = p.m.at && p.m.at.toDate ? p.m.at.toDate() : null;
+    const hora = t ? `${pad(t.getHours())}${pad(t.getMinutes())}` : "0000";
+    const ext = p.url.startsWith("data:image/png") ? "png" : "jpg";
+    files.push({ name: `${String(i + 1).padStart(3, "0")}_${hora}_${lab[p.m.status] || "foto"}.${ext}`, data: dataUrlBytes(p.url) });
+  });
+  if (!files.length) { say("No hay fotos para descargar."); return 0; }
+  const now = new Date(), a2 = document.createElement("a");
+  a2.href = URL.createObjectURL(makeZip(files)); a2.download = `${tag}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`;
+  document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(a2.href), 60000);
+  say(`Se descargaron ${files.length} foto${files.length === 1 ? "" : "s"} en un archivo .zip.`, "ok");
+  return files.length;
+}
+$("dlPh").addEventListener("click", async e => {
+  e.target.disabled = true;
+  try { await downloadAllPhotos(); } catch { $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudieron descargar las fotos. Revisa la conexión."; }
+  finally { e.target.disabled = false; }
+});
+
 $("clearPh").addEventListener("click", async () => {
-  if (!confirm("¿Borrar TODAS las fotos y reels? No se puede deshacer. Úsalo para limpiar las pruebas antes del evento.")) return;
+  if (!confirm("¿Borrar TODAS las fotos y reels? No se puede deshacer. Primero se descargará una copia de todas las fotos.")) return;
+  try { await downloadAllPhotos("respaldo-fotos-antes-de-borrar"); }
+  catch { $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudo descargar la copia de las fotos, así que NO se borró nada. Revisa la conexión."; return; }
+  if (!confirm("Revisa que se haya descargado el archivo .zip con las fotos. ¿Ahora sí borrarlas?")) return;
   const [a, d] = await Promise.all([getDocs(collection(db, "photos")), getDocs(collection(db, "photoData"))]);
   const refs = [...a.docs, ...d.docs].map(x => x.ref);
   for (let i = 0; i < refs.length; i += 400) { const batch = writeBatch(db); refs.slice(i, i + 400).forEach(r => batch.delete(r)); await batch.commit(); }
