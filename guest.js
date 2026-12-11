@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=45";
-import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=45";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER, REEL_SUBTITLE, REEL_SIZE, PHOTO_LIMIT, REEL_TEMPLATE, REEL_AUDIO, REEL_MESSAGES } from "./config.js?v=46";
+import { makeReel, reelSupported, previewReel, TEMPLATES, unlockAudio } from "./reel.js?v=46";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -276,7 +276,7 @@ const reelCaptions = (k, id) => {
   return m.split("|").map(t => t.trim()).filter(Boolean);
 };
 const reelOpts = id => ({
-  template: id, title: EVENT_NAME.split(" - ")[0], subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes
+  template: id, title: EVENT_NAME.split(" - ")[0].replace(/fiesta/i, "INTEGRACION"), subtitle: REEL_SUBTITLE, // sin "Bienvenidos" ni "Gracias por venir": los reels se publican en redes
   reelNo: reelK, // sin nombre del DJ ni @: los invitados ya lo siguen al pedir su música
   captions: reelCaptions(reelK, id),
   audio: (REEL_AUDIO || {})[id]
