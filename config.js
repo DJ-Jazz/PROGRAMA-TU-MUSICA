@@ -38,7 +38,7 @@ export const REEL_TEMPLATE = "gala";
 export const REEL_MESSAGES = [
   "Se va el 2026 | y nos deja | los mejores recuerdos | juntos. | ¡Que el 2027 | venga cargado de alegría, | unión y nuevos momentos | para celebrar!",
   "¡Modo diciembre | activado! | Despidiendo el 2026 | con la mejor energía | y listos | para todo lo bueno | que trae | el nuevo año.",
-  "Que en este 2027 | nunca falten | los motivos | para brindar, | la salud | y los buenos momentos. | ¡Felices | fiestas!",
+  "Que en este 2027 | nunca falten | los motivos | para brindar, | la salud | y los buenos momentos. | ¡Viva la | integración!",
   "Cerrando el 2026 | como se debe: | con muchas risas | y la mejor | compañía. | ¡Que venga | un 2027 | inolvidable!"
 ];
 // Música opcional dentro del reel, por estilo. Sube el archivo (mp3 o m4a) a la carpeta de la app.

@@ -49,7 +49,7 @@ export const TEMPLATES = [
     overlays: ["grain", "vignette"],
     text: {
       intro: "stamp", style: "kinetic", font: "title", size: 76, y: 0.87, stroke: 6, strokeColor: "rgba(0,0,0,.9)", color: "text", glow: "rgba(0,0,0,.5)",
-      caps: ["Esta noche", "es nuestra", "Todos", "a bailar", "Que no", "pare", "La mejor", "fiesta 🔥"]
+      caps: ["Esta noche", "es nuestra", "Todos", "a bailar", "Que no", "pare", "La mejor", "integración 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
   },
@@ -66,7 +66,7 @@ export const TEMPLATES = [
     overlays: ["grain", "eq", "vignette"],
     text: {
       intro: "glitch", style: "stamp", font: "title", size: 80, y: 0.87, stroke: 5, strokeColor: "rgba(0,0,0,.85)", color: "text", glow: "rgba(0,229,255,.7)", byBeat: true,
-      caps: ["La fiesta", "no para", "Manos", "arriba", "Puro", "sabor", "Que siga", "¡Dale! 🔥"]
+      caps: ["La integración", "no para", "Manos", "arriba", "Puro", "sabor", "Que siga", "¡Dale! 🔥"]
     },
     outro: ["¡Gracias", "por venir!"]
   },
@@ -83,7 +83,7 @@ export const TEMPLATES = [
     overlays: ["confetti"],
     text: {
       intro: "pop", style: "pop", font: "body", size: 60, color: "ink",
-      caps: ["¡Qué viva", "la fiesta!", "Sabor", "y alegría", "Cali", "se goza", "¡A bailar!", "¡A gozar! 🎉"]
+      caps: ["¡Qué viva", "la integración!", "Sabor", "y alegría", "Cali", "se goza", "¡A bailar!", "¡A gozar! 🎉"]
     },
     outro: ["¡Gracias", "por venir!"]
   },
