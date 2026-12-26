@@ -22,8 +22,8 @@ export const INSTAGRAM_USER = "dj_jazz_cali";
 // Sorteo (pantalla que abre el QR): cuentas de Instagram que hay que seguir, sin @
 export const FERIA_USERS = ["avcmusic_org", "dj_jazz_cali", "aldana_avc", "decalasercolombia"];
 
-// Dirección que lleva el código QR del póster (la del QR impreso que enviaste)
-export const QR_URL = "https://rb.gy/9t14ru?rb.src=QR";
+// Dirección que lleva el QR del panel: directo a la app (el aviso impreso anterior usa https://rb.gy/9t14ru?rb.src=QR)
+export const QR_URL = "https://dj-jazz.github.io/PROGRAMA-TU-MUSICA/";
 
 // 3) Límite de pedidos por celular (anti-spam)
 export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
