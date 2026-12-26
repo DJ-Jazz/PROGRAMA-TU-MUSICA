@@ -1,0 +1,16 @@
+/* Colores Modo Feria: azul eléctrico, violeta y rosado (tomados del aviso impreso) */
+:root{--bg:#160a45;--card:#24126a;--line:#5a3fc0;--ink:#fff;--mute:#cfc3ff;--plum:#160a45;--coral:#ff7ac8;--on:#2a0636;--pink:#ffb3e0}
+.guest .hero,.fhero{background:linear-gradient(112deg,#1d2fd6 0%,#4a1fc4 42%,#a31a9e 74%,#d41f83 100%);border-bottom:0}
+.guest .hero .sub,.guest .hero .eyebrow,.fgen{color:#fff}
+.fhero .gold,.guest .hero .gold{color:#ffb8e4}
+input,select,.search input,.reel,.artist,.tplpick button{background:#1b0d55}
+.search input{border-color:#a992ff}
+.search input::placeholder{color:#cfc3ff}
+.search input:focus{box-shadow:0 0 0 3px rgba(255,122,200,.35)}
+.item img,.bar2{background:#34208a}
+.search button{flex:none}
+/* Panel del DJ */
+.dj .top{background:linear-gradient(112deg,#1d2fd6 0%,#4a1fc4 42%,#a31a9e 74%,#d41f83 100%)}
+.dj .top .eyebrow{color:#fff}
+.dj .top button.ghost{border-color:rgba(255,255,255,.7)}
+.badge{background:#4a2aa8}

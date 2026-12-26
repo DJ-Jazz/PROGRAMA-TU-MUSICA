@@ -1,0 +1,31 @@
+/* Pantalla del sorteo (Modo Feria) */
+.fhero{text-align:center;padding:26px 20px 24px;}
+.fhero p{margin:0}
+.fbrand{font-weight:800;font-size:18px}
+.fcall{margin-top:22px!important;font:italic 700 25px/1.2 "Playfair Display",Georgia,serif}
+.fhero h1{font-size:clamp(36px,11vw,58px);font-weight:800;line-height:1.02;max-width:11ch;margin:8px auto 14px;text-wrap:balance}
+.fgen{font-weight:600}
+.feria main{max-width:480px;padding:24px 20px 8px}
+.fsteps{list-style:none;counter-reset:p;margin:0;padding:0;display:grid;gap:26px}
+.fsteps>li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px}
+.fsteps>li::before{content:counter(p);grid-row:1/span 3;width:44px;height:44px;border-radius:50%;background:var(--coral);color:var(--on);font-weight:800;font-size:22px;display:grid;place-items:center}
+.fsteps>li>*{grid-column:2}
+.fsteps h2{font-size:22px;font-weight:800;padding-top:9px}
+.fsteps p{margin:6px 0 0;color:var(--mute)}
+.fusers{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.fusers .artist{margin:0;max-width:none;justify-content:flex-start;overflow-wrap:anywhere}
+.fusers .artist:focus-visible,.ffoot a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.fwin{margin:30px 0 0;text-align:center;font-size:25px;font-weight:800;line-height:1.15}
+.ffoot{text-align:center;padding:28px 20px 34px}
+.ffoot a{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);text-underline-offset:4px}
+/* Color por paso */
+.fsteps>li:nth-child(1)::before{background:#3d6bff;color:#fff}
+.fsteps>li:nth-child(1)::before,.fsteps>li:nth-child(2)::before{font-size:23px}
+.fusers .artist{border:0;color:#fff}
+.fusers li:nth-child(4n+1) .artist{background:#2445e0}
+.fusers li:nth-child(4n+2) .artist{background:#5a2bd6}
+.fusers li:nth-child(4n+3) .artist{background:#9420b0}
+.fusers li:nth-child(4n+4) .artist{background:#c41c7e}
+.fusers .ig{box-shadow:0 0 0 2px #fff}
+.fwin{background:var(--coral);color:var(--on);border-radius:16px;padding:20px 16px}
+.fwin .gold{color:inherit}

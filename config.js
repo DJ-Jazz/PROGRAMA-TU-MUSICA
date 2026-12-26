@@ -1,4 +1,4 @@
-// ==== CONFIGURACIÓN DE LA APP "PROGRAMA TU MUSICA" ====
+// ==== CONFIGURACIÓN DE LA APP "MODO FERIA" ====
 // 1) Pega aquí los datos de tu proyecto de Firebase
 //    (Consola de Firebase → Configuración del proyecto → Tus apps → SDK setup → Config).
 //    Estos datos NO son contraseñas: identifican tu proyecto. La seguridad la dan las reglas.
@@ -13,11 +13,17 @@ export const firebaseConfig = {
 
 // 2) Textos que ven los invitados
 export const DJ_NAME = "Dj Jazz";                    // Tu nombre artístico
-export const EVENT_NAME = "FIESTA DIVISION FISCALIZACION EXTENSIVA - BIENVENID@S";  // Nombre del evento
+export const EVENT_NAME = "MODO FERIA";  // Nombre del evento
 
 // Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.
 // Déjalo vacío ("") para desactivar este paso.
 export const INSTAGRAM_USER = "dj_jazz_cali";
+
+// Sorteo (pantalla que abre el QR): cuentas de Instagram que hay que seguir, sin @
+export const FERIA_USERS = ["avcmusic_org", "dj_jazz_cali", "aldana_avc", "decalasercolombia"];
+
+// Dirección que lleva el código QR del póster (la del QR impreso que enviaste)
+export const QR_URL = "https://rb.gy/9t14ru?rb.src=QR";
 
 // 3) Límite de pedidos por celular (anti-spam)
 export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
@@ -25,33 +31,8 @@ export const LIMIT = { max: 3, minutes: 10 };      // 3 pedidos cada 10 minutos
 // 4) País del catálogo de búsqueda (CO = Colombia)
 export const COUNTRY = "CO";
 
-// Reels de fotos: cuántas fotos aprobadas forman un reel, y texto bajo el título
+// Solo lo usa la sección de fotos del panel del DJ, que está oculta
 export const REEL_SIZE = 8;
-export const REEL_SUBTITLE = "Cali · Diciembre 2026";
-export const PHOTO_LIMIT = { max: 8, minutes: 10 };   // fotos por celular cada 10 minutos
-
-// Estilo de reel que aparece primero en el selector: "gala", "club", "tropical" o "recuerdos"
-export const REEL_TEMPLATE = "gala";
-
-// Mensajes de los reels: el Reel 1 usa el mensaje 1, el Reel 2 el mensaje 2, y así en ciclo.
-// Cada mensaje se reparte entre las fotos: la barra | separa lo que aparece con cada foto (8 partes = 8 fotos).
-export const REEL_MESSAGES = [
-  "Se va el 2026 | y nos deja | los mejores recuerdos | juntos. | ¡Que el 2027 | venga cargado de alegría, | unión y nuevos momentos | para celebrar!",
-  "¡Modo diciembre | activado! | Despidiendo el 2026 | con la mejor energía | y listos | para todo lo bueno | que trae | el nuevo año.",
-  "Que en este 2027 | nunca falten | los motivos | para brindar, | la salud | y los buenos momentos. | ¡Viva la | integración!",
-  "Cerrando el 2026 | como se debe: | con muchas risas | y la mejor | compañía. | ¡Que venga | un 2027 | inolvidable!"
-];
-// Música opcional dentro del reel, por estilo. Sube el archivo (mp3 o m4a) a la carpeta de la app.
-//  start = segundo de la canción donde empieza el reel (ej. el drop); bpm = tempo exacto (opcional, si no se detecta solo); near = tempo aproximado, se afina solo.
-//  Ojo: Instagram puede silenciar videos con música protegida; usa pistas propias o libres.
-//  Ejemplo: export const REEL_AUDIO = { club: { src: "audio/mi-drop.mp3", start: 32, bpm: 124 } };
-export const REEL_AUDIO = {
-  gala:      { src: "audio/gala.mp3",     start: 0, near: 108 },  // Pascua de Navidad (recortada desde el segundo 1)
-  viral:     { src: "audio/viral.mp3",    start: 0 },  // Salsa & Dancehall 2025 (desde el segundo 30)
-  club:      { src: "audio/club.mp3",     start: 0 },  // Michael Bibi - La Murga (desde el segundo 23)
-  tropical:  { src: "audio/tropical.mp3", start: 0, near: 102 },  // Cali Ají - Grupo Niche (desde el segundo 1)
-  recuerdos: { src: "audio/gala.mp3",     start: 0, near: 108 }   // Pascua de Navidad
-};
 
 // 5) Spotify (opcional): Client ID de tu app en developer.spotify.com.
 //    Sirve para el botón "Enviar al Jam" del panel del DJ. Déjalo vacío ("") para ocultarlo.

@@ -1,87 +1,39 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PROGRAMA TU MUSICA</title>
+<title>Modo Feria</title><meta name="theme-color" content="#160a45">
+<meta name="description" content="Participa en el sorteo: tocamos gratis en tu próxima fiesta. Afro house, tropical y popular.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=47">
-</head><body class="guest">
-<header class="top hero">
-  <div class="tree-stage" id="treeStage" role="img" aria-label="Árbol de Navidad de luces girando, con notas musicales"><canvas id="tree"></canvas></div>
-  <p class="eyebrow" id="ev">Fiesta</p>
-  <h1>PROGRAMA TU <span class="gold">MUSICA</span></h1>
-  <p class="sub">Tú eliges el tema. Yo elijo el momento. 🎧</p>
+<link rel="stylesheet" href="styles.css?v=48"><link rel="stylesheet" href="colores.css?v=48"><link rel="stylesheet" href="feria.css?v=48">
+</head><body class="feria">
+<header class="fhero">
+  <p class="fbrand">MODO <span class="gold">FERIA</span></p>
+  <p class="fcall">Participa en el sorteo</p>
+  <h1>Tocamos <span class="gold">gratis</span> en tu próxima fiesta</h1>
+  <p class="fgen">Afro house, tropical y popular</p>
 </header>
 <main>
-  <form id="f" class="search" role="search">
-    <input id="q" type="search" placeholder="Canción o artista" autocomplete="off" enterkeyhint="search" aria-label="Buscar canción">
-    <button>Buscar</button>
-  </form>
-  <p id="msg" class="msg" role="status" aria-live="polite">Conectando…</p>
-  <ul id="res" class="list"></ul>
-
-  <section class="photos" id="photos" aria-labelledby="phTitle">
-    <h2 id="phTitle">📸 Fotos de la <span class="gold">fiesta</span></h2>
-    <p class="phsub">Sube tus mejores fotos y haremos los reels para tus historias.</p>
-    <label class="upbtn">Subir fotos<input type="file" id="pf" accept="image/*" multiple hidden></label>
-    <p id="phmsg" class="msg" role="status" aria-live="polite"></p>
-    <p id="phprog" class="phprog"></p>
-    <ul id="reels" class="reels"></ul>
-    <p class="fine">Las fotos que se aprueben aparecerán en los reels que verán los demás invitados.</p>
-  </section>
-
-  <section class="artists" aria-labelledby="arTitle">
-    <h2 id="arTitle">🎤 ARTISTAS <span class="gold">INVITADOS</span></h2>
-    <p class="phsub">Síguelos en Instagram</p>
-    <div class="argroup">
-      <h3>Baladas, pop y rock</h3>
-      <a class="artist" href="https://www.instagram.com/alison_zuluaga/" target="_blank" rel="noopener"><span class="ig" aria-hidden="true"></span>@alison_zuluaga</a>
-      <a class="artist" href="https://www.instagram.com/alejolondonbass/" target="_blank" rel="noopener"><span class="ig" aria-hidden="true"></span>@alejolondonbass</a>
-    </div>
-    <div class="argroup">
-      <h3>Afro house</h3>
-      <a class="artist" href="https://www.instagram.com/vakenpercu/" target="_blank" rel="noopener"><span class="ig" aria-hidden="true"></span>@vakenpercu</a>
-      <a class="artist" href="https://www.instagram.com/dj_jazz_cali/" target="_blank" rel="noopener"><span class="ig" aria-hidden="true"></span>@dj_jazz_cali</a>
-    </div>
-    <div class="argroup">
-      <h3>Tropical</h3>
-      <a class="artist" href="https://www.instagram.com/natycanta__/" target="_blank" rel="noopener"><span class="ig" aria-hidden="true"></span>@natycanta__</a>
-    </div>
-  </section>
+  <ol class="fsteps">
+    <li>
+      <h2>Síguenos en Instagram</h2>
+      <p>Debes seguir todas estas cuentas:</p>
+      <ul class="fusers" id="users"></ul>
+    </li>
+    <li>
+      <h2>Tómanos una foto</h2>
+      <p>Publícala en Instagram y etiquétanos.</p>
+    </li>
+  </ol>
+  <p class="fwin">La foto con más likes <span class="gold">gana</span></p>
 </main>
-<footer class="foot"><a href="https://www.instagram.com/dj_jazz_cali/" target="_blank" rel="noopener">@dj_jazz_cali</a></footer>
-<dialog id="dlg">
-  <form method="dialog" id="dform">
-    <img id="dimg" alt="">
-    <h3 id="dtitle"></h3>
-    <p id="dartist"></p>
-    <label>Tu nombre (opcional)<input id="dname" maxlength="30" autocomplete="given-name"></label>
-    <label>Dedicatoria (opcional)<input id="dmsg" maxlength="60"></label>
-    <div class="row"><button value="cancel" class="ghost" type="submit">Cancelar</button><button value="ok" type="submit" id="dok">Incluir en la lista</button></div>
-  </form>
-</dialog>
-<dialog id="ig">
-  <form method="dialog">
-    <h3>Antes de pedir tu canción… 📸</h3>
-    <p>Para pedir canciones, primero sigue a <b id="igName"></b> en Instagram. Toca el botón, síguelo y vuelve a esta página.</p>
-    <a id="igLink" class="iglink" href="#" target="_blank" rel="noopener">Abrir Instagram y seguir</a>
-    <div class="row"><button value="ok" type="submit" id="igOk" disabled>Ya lo seguí, continuar</button></div>
-  </form>
-</dialog>
-<dialog id="reelDlg" class="reeldlg">
-  <form method="dialog">
-    <h3 id="reelTitle">Reel</h3>
-    <p id="reelState">Preparando…</p>
-    <div id="tplPick" class="tplpick" hidden></div>
-    <div class="bar2" aria-hidden="true"><i id="reelBar"></i></div>
-    <video id="reelVid" playsinline controls loop hidden></video>
-    <div class="row">
-      <button type="submit" value="close" class="ghost">Cerrar</button>
-      <a id="reelDown" class="dlbtn" hidden>⬇️ Descargar</a>
-      <button type="button" id="reelShare" hidden>📲 Guardar o compartir</button>
-      <button type="button" id="reelAgain" class="ghost" hidden>Otro estilo</button>
-    </div>
-  </form>
-</dialog>
-<script src="tree.js?v=47"></script>
-<script type="module" src="guest.js?v=47"></script>
+<footer class="ffoot"><a href="programa.html">Programa tu música</a></footer>
+<script type="module">
+  import { FERIA_USERS } from "./config.js?v=48";
+  document.getElementById("users").append(...FERIA_USERS.map(u => {
+    const li = document.createElement("li"), a = document.createElement("a"), i = document.createElement("span");
+    a.className = "artist"; a.href = "https://www.instagram.com/" + encodeURIComponent(u) + "/"; a.target = "_blank"; a.rel = "noopener";
+    i.className = "ig"; i.setAttribute("aria-hidden", "true");
+    a.append(i, "@" + u); li.append(a); return li;
+  }));
+</script>
 </body></html>
