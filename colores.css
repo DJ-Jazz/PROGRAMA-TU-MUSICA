@@ -17,3 +17,9 @@ input,select,.search input,.reel,.artist,.tplpick button{background:#1b0d55}
 /* Cartel de feria en «Programa tu música» */
 .cartel{display:block;width:auto;height:min(50vh,440px);max-width:100%;margin:0 auto 16px;border-radius:10px;box-shadow:0 10px 30px rgba(10,0,50,.45)}
 .guest .hero{padding-top:18px}
+/* ¿La tengo en mi música? */
+.have{font-size:13px;margin-top:6px;color:var(--mute);overflow-wrap:anywhere;white-space:normal}
+.have b{display:inline-block;border-radius:999px;padding:2px 10px;margin-right:4px;font-weight:800}
+.have.si b{background:#1ed760;color:#04260f}
+.have.quiza b{background:#ffd21f;color:#2a1c00}
+.have.no b{background:transparent;color:var(--mute);border:1px solid var(--line)}

@@ -1,10 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=53";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=53";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=53";
-import { makeQrPoster } from "./qr-poster.js?v=53";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=54";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=54";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=54";
+import { makeIndex, matchSong } from "./coincide.js?v=54";
+import { makeQrPoster } from "./qr-poster.js?v=54";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -54,6 +55,51 @@ onAuthStateChanged(auth, u => {
   tick = setInterval(render, 30000);
 });
 
+// ---------- Mi música: chulo verde en las canciones que el DJ sí tiene ----------
+// Solo se leen los NOMBRES de los archivos y se guardan en este navegador; la música no se sube a ninguna parte.
+const MUSK = "ptc-musica", AUDIO = /\.(mp3|wav|flac|m4a|aiff?|aac|ogg|wma|mp4)$/i;
+let music = null, musIndex = null; const haveCache = new Map();
+function setMusic(m) {
+  music = m; musIndex = m ? makeIndex(m.files) : null; haveCache.clear();
+  $("musInfo").textContent = m ? `🎵 Comparando con ${m.files.length.toLocaleString("es-CO")} archivos de «${m.name}» · revisado el ${new Date(m.at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : "Toca «Revisar mi música» y elige tu unidad AVC MUSIC para ver un chulo verde en las canciones que tienes.";
+}
+try { setMusic(JSON.parse(localStorage.getItem(MUSK))); } catch { setMusic(null); }
+function haveTag(r) {
+  if (!musIndex) return null;
+  if (!haveCache.has(r.id)) haveCache.set(r.id, matchSong(musIndex, r.title, r.artist));
+  const h = haveCache.get(r.id), d = el("div", "have " + h.level);
+  d.appendChild(el("b", null, { si: "✓ La tienes", quiza: "? Revisar", no: "✕ No la encontré" }[h.level]));
+  if (h.file) { d.append(" " + h.file.split(/[\\/]/).pop()); d.title = h.file; }
+  return d;
+}
+function saveMusic(name, files) {
+  files = files.filter(f => AUDIO.test(f) && !/(^|[\\/])\._/.test(f));
+  if (!files.length) { $("musInfo").textContent = "No encontré música en esa carpeta. Elige otra."; return; }
+  const m = { name, at: Date.now(), files };
+  let kept = true; try { localStorage.setItem(MUSK, JSON.stringify(m)); } catch { kept = false; }
+  setMusic(m); render();
+  if (!kept) $("musInfo").textContent += " (no se pudo guardar: al recargar tendrás que elegirla otra vez)";
+}
+async function walk(dir, path, out) {
+  try {
+    for await (const [n, h] of dir.entries()) {
+      if (h.kind === "directory") await walk(h, path + n + "/", out);
+      else { out.push(path + n); if (out.length % 500 === 0) $("musInfo").textContent = `Leyendo nombres… ${out.length} archivos`; }
+    }
+  } catch { /* carpeta del sistema sin permiso: se salta */ }
+}
+$("musBtn").addEventListener("click", async () => {
+  if (!window.showDirectoryPicker) { $("musPick").click(); return; }
+  let dir; try { dir = await showDirectoryPicker({ id: "musica", mode: "read" }); }
+  catch (e) { if (e.name !== "AbortError") $("musPick").click(); return; }
+  $("musBtn").disabled = true; const out = [];
+  try { await walk(dir, "", out); saveMusic(dir.name && dir.name !== "\\" ? dir.name : "tu unidad", out); } finally { $("musBtn").disabled = false; }
+});
+$("musPick").addEventListener("change", e => {
+  const fs = [...e.target.files].map(f => f.webkitRelativePath || f.name); e.target.value = "";
+  if (fs.length) saveMusic(fs[0].split("/")[0] || "tu unidad", fs);
+});
+
 // ---------- Lista ----------
 const ACTS = {
   // «✓ Sonó» ya no se toca a mano: al enviar al Jam la canción pasa sola a «Sonaron».
@@ -90,6 +136,7 @@ function render() {
     meta.appendChild(el("span", "votes", `×${r.count}`));
     meta.append(`${r.genre ? r.genre + " · " : ""}${ago(r.firstAt)}`);
     box.append(tt, el("div", "a", r.artist), meta);
+    const hv = haveTag(r); if (hv) box.appendChild(hv);
     if (r.names && r.names.length) box.appendChild(el("div", "notes", "💬 " + r.names.slice(-3).join(" · ")));
     const acts = el("div", "acts");
     if (r.status !== "discarded") { const pv = el("button", "pvbtn", "▶ Escuchar"); pv.type = "button"; pv.dataset.pv = r.id; adoptPreview(r.id, pv); if (r.status === "pending" || r.status === "later") warmPreview(r.title, r.artist); acts.appendChild(pv); }
@@ -231,7 +278,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=53")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=54")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
