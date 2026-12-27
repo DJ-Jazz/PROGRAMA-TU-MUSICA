@@ -23,3 +23,8 @@ input,select,.search input,.reel,.artist,.tplpick button{background:#1b0d55}
 .have.si b{background:#1ed760;color:#04260f}
 .have.quiza b{background:#ffd21f;color:#2a1c00}
 .have.no b{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.cpbtn.done{border-color:#1ed760;color:#7df0a6}
+.cpnote{font-size:13px;margin-top:6px;white-space:normal;color:var(--mute)}
+.cpnote.ok{color:#7df0a6}
+.cpnote.err{color:#ffd21f}
+@media(min-width:700px){.dj .acts{max-width:480px}}
