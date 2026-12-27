@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, runTransaction, serverTimestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER } from "./config.js?v=51";
+import { firebaseConfig, DJ_NAME, EVENT_NAME, LIMIT, COUNTRY, INSTAGRAM_USER } from "./config.js?v=52";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -159,7 +159,6 @@ $("dlg").addEventListener("close", async () => {
     return say(`Ya hiciste ${LIMIT.max} pedidos. Podrás pedir otra en ${wait} min. 😉`, "err");
   }
   const t = current;
-  const note = [$("dname").value.trim(), $("dmsg").value.trim()].filter(Boolean).join(" — ").slice(0, 95);
   const key = keyOf(t);
   const ref = doc(db, "requests", key);
   say("Enviando…");
@@ -170,17 +169,16 @@ $("dlg").addEventListener("close", async () => {
         tx.set(ref, {
           trackId: t.trackId, title: String(t.trackName).slice(0, 190), artist: String(t.artistName || "").slice(0, 190),
           artwork: art(t).slice(0, 490), explicit: t.trackExplicitness === "explicit", genre: String(t.primaryGenreName || "").slice(0, 60),
-          count: 1, voters: [uid], names: note ? [note] : [], status: "pending", firstAt: serverTimestamp(), lastAt: serverTimestamp()
+          count: 1, voters: [uid], names: [], status: "pending", firstAt: serverTimestamp(), lastAt: serverTimestamp()
         });
         return "new";
       }
       const d = s.data();
       if (d.voters.includes(uid)) return "dup";
-      tx.update(ref, { count: d.count + 1, voters: [...d.voters, uid], names: note ? [...d.names, note] : d.names, lastAt: serverTimestamp() });
+      tx.update(ref, { count: d.count + 1, voters: [...d.voters, uid], names: d.names, lastAt: serverTimestamp() });
       return "vote";
     });
     requested.add(key); mine.add(key);
-    $("dmsg").value = "";
     // Buscador en blanco, listo para buscar otra canción
     $("q").value = ""; results = []; render();
     window.scrollTo({ top: 0, behavior: "smooth" });
