@@ -1,5 +1,5 @@
 // Compara una canción pedida (título + artista) con los nombres de archivo de la música del DJ.
-// Resultado: { level: "si" | "quiza" | "no", file }
+// Resultado: { level: "si" | "quiza" | "no", file, files }
 const strip = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['´`’‘]/g, "");
 const toks = s => strip(s).replace(/&/g, " y ").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
 const clean = s => String(s || "").replace(/[([][^)\]]*[)\]]/g, " ").replace(/\s[-–]\s.*$/, " ").replace(/\b(feat|ft|featuring)\b.*$/i, " ");
@@ -30,7 +30,7 @@ export function matchSong(index, title, artist) {
   let tt = toks(clean(title)); if (!tt.length) tt = toks(title);
   const arts = String(artist || "").split(/,|&|\bfeat\.?\b|\bft\.?\b|\s[xy]\s|\/|\bcon\b/i).map(a => toks(a).filter(w => !ART.has(w))).filter(a => a.length);
   const whole = toks(artist).filter(w => !ART.has(w)); if (whole.length) arts.push(whole);
-  let best = null;
+  const hits = [];
   for (const f of index) {
     const i = find(tt, f.t); if (i < 0) continue;
     const rest = f.t.filter((w, k) => k < i || k >= i + tt.length);
@@ -42,7 +42,9 @@ export function matchSong(index, title, artist) {
     else if (tt.length >= 3 && !f.odd) s = 40;              // título largo, otro artista en el nombre
     else continue;
     s -= Math.min(extra, 15) * .5; if (/remix|mix\b|version/.test(strip(f.name))) s -= 3;
-    if (!best || s > best.s) best = { s, f };
+    hits.push({ s, f });
   }
-  return best ? { level: best.s >= 80 ? "si" : "quiza", file: best.f.p } : { level: "no", file: "" };
+  if (!hits.length) return { level: "no", file: "", files: [] };
+  const top = hits.reduce((m, h) => h.s > m.s ? h : m); // files: las copias igual de buenas
+  return { level: top.s >= 80 ? "si" : "quiza", file: top.f.p, files: hits.filter(h => h.s >= top.s - 1).map(h => h.f.p) };
 }
