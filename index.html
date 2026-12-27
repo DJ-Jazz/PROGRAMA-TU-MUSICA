@@ -4,13 +4,23 @@
 <meta name="description" content="Participa en el sorteo: tocamos gratis en tu próxima fiesta. Afro house, tropical y popular.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=59"><link rel="stylesheet" href="colores.css?v=59"><link rel="stylesheet" href="feria.css?v=59">
-<script src="version.js?v=59"></script>
+<link rel="stylesheet" href="styles.css?v=60"><link rel="stylesheet" href="colores.css?v=60"><link rel="stylesheet" href="feria.css?v=60">
+<script src="version.js?v=60"></script>
+<script>
+  // Portada primero; el botón lleva a #sorteo (así «atrás» del celular vuelve a la portada)
+  const vista = () => { const v = location.hash === "#sorteo"; document.documentElement.classList.toggle("en-sorteo", v); return v; };
+  vista(); addEventListener("hashchange", () => { if (vista()) document.querySelector("#sorteo h1").focus({ preventScroll: true }); scrollTo(0, 0); });
+</script>
 </head><body class="feria">
+<section class="portada" aria-label="Modo Feria">
+  <img src="cartel-modo-feria.jpg" width="1080" height="1250" fetchpriority="high" alt="Modo Feria. Cali, Colombia. Afro house, tropical y popular">
+  <div class="pbtn"><a class="participa" href="#sorteo">Participa en el sorteo</a></div>
+</section>
+<div class="sorteo" id="sorteo">
 <header class="fhero">
   <p class="fbrand">MODO <span class="gold">FERIA</span></p>
   <p class="fcall">Participa en el sorteo</p>
-  <h1>Tocamos <span class="gold">gratis</span> en tu próxima fiesta</h1>
+  <h1 tabindex="-1">Tocamos <span class="gold">gratis</span> en tu próxima fiesta</h1>
   <p class="fgen">Afro house, tropical y popular</p>
 </header>
 <main>
@@ -29,9 +39,10 @@
   </ol>
   <p class="fwin">La foto con más likes <span class="gold">gana</span></p>
 </main>
-<footer class="ffoot"><a href="programa.html?v=59">Programa tu música</a></footer>
+<footer class="ffoot"><a href="programa.html?v=60">Programa tu música</a></footer>
+</div>
 <script type="module">
-  import { FERIA_USERS, FERIA_ALIADOS } from "./config.js?v=59";
+  import { FERIA_USERS, FERIA_ALIADOS } from "./config.js?v=60";
   const show = (id, list) => document.getElementById(id).append(...list.map(u => {
     const li = document.createElement("li"), a = document.createElement("a"), i = document.createElement("span");
     a.className = "artist"; a.href = "https://www.instagram.com/" + encodeURIComponent(u) + "/"; a.target = "_blank"; a.rel = "noopener";
