@@ -8,7 +8,7 @@
 .feria main{max-width:480px;padding:24px 20px 8px}
 .fsteps{list-style:none;counter-reset:p;margin:0;padding:0;display:grid;gap:26px}
 .fsteps>li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px}
-.fsteps>li::before{content:counter(p);grid-row:1/span 3;width:44px;height:44px;border-radius:50%;background:var(--coral);color:var(--on);font-weight:800;font-size:22px;display:grid;place-items:center}
+.fsteps>li::before{content:counter(p);grid-row:1/span 5;width:44px;height:44px;border-radius:50%;background:var(--coral);color:var(--on);font-weight:800;font-size:22px;display:grid;place-items:center}
 .fsteps>li>*{grid-column:2}
 .fsteps h2{font-size:22px;font-weight:800;padding-top:9px}
 .fsteps p{margin:6px 0 0;color:var(--mute)}
@@ -29,3 +29,7 @@
 .fusers .ig{box-shadow:0 0 0 2px #fff}
 .fwin{background:var(--coral);color:var(--on);border-radius:16px;padding:20px 16px}
 .fwin .gold{color:inherit}
+/* Empresas aliadas */
+.faliados{margin:22px 0 0;font-size:18px;font-weight:800;color:#ffb8e4}
+.fusers.aliados li:nth-child(1) .artist{background:#c41c7e}
+.fusers.aliados li:nth-child(2) .artist{background:#2445e0}

@@ -17,10 +17,12 @@ export const EVENT_NAME = "MODO FERIA";  // Nombre del evento
 
 // Instagram del DJ (sin @). Antes de su primer pedido, el invitado pasa por tu perfil.
 // Déjalo vacío ("") para desactivar este paso.
-export const INSTAGRAM_USER = "dj_jazz_cali";
+export const INSTAGRAM_USER = ""; // vacío: no se pide seguir a nadie antes de pedir canción (las cuentas van en la pantalla del sorteo)
 
 // Sorteo (pantalla que abre el QR): cuentas de Instagram que hay que seguir, sin @
-export const FERIA_USERS = ["avcmusic_org", "dj_jazz_cali", "aldana_avc", "decalasercolombia"];
+export const FERIA_USERS = ["avcmusic_org", "dj_jazz_cali", "aldana_avc"];
+// Empresas aliadas: salen debajo, con su propio título
+export const FERIA_ALIADOS = ["decalasercolombia", "visitracksas"];
 
 // Dirección que lleva el QR del panel: directo a la app (el aviso impreso anterior usa https://rb.gy/9t14ru?rb.src=QR)
 export const QR_URL = "https://dj-jazz.github.io/PROGRAMA-TU-MUSICA/";

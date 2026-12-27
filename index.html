@@ -4,7 +4,7 @@
 <meta name="description" content="Participa en el sorteo: tocamos gratis en tu próxima fiesta. Afro house, tropical y popular.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=49"><link rel="stylesheet" href="colores.css?v=49"><link rel="stylesheet" href="feria.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50"><link rel="stylesheet" href="colores.css?v=50"><link rel="stylesheet" href="feria.css?v=50">
 </head><body class="feria">
 <header class="fhero">
   <p class="fbrand">MODO <span class="gold">FERIA</span></p>
@@ -18,6 +18,8 @@
       <h2>Síguenos en Instagram</h2>
       <p>Debes seguir todas estas cuentas:</p>
       <ul class="fusers" id="users"></ul>
+      <h3 class="faliados" id="aliadosT">Empresas aliadas</h3>
+      <ul class="fusers aliados" id="aliados" aria-labelledby="aliadosT"></ul>
     </li>
     <li>
       <h2>Tómanos una foto</h2>
@@ -28,12 +30,13 @@
 </main>
 <footer class="ffoot"><a href="programa.html">Programa tu música</a></footer>
 <script type="module">
-  import { FERIA_USERS } from "./config.js?v=49";
-  document.getElementById("users").append(...FERIA_USERS.map(u => {
+  import { FERIA_USERS, FERIA_ALIADOS } from "./config.js?v=50";
+  const show = (id, list) => document.getElementById(id).append(...list.map(u => {
     const li = document.createElement("li"), a = document.createElement("a"), i = document.createElement("span");
     a.className = "artist"; a.href = "https://www.instagram.com/" + encodeURIComponent(u) + "/"; a.target = "_blank"; a.rel = "noopener";
     i.className = "ig"; i.setAttribute("aria-hidden", "true");
     a.append(i, "@" + u); li.append(a); return li;
   }));
+  show("users", FERIA_USERS); show("aliados", FERIA_ALIADOS);
 </script>
 </body></html>

@@ -14,3 +14,6 @@ input,select,.search input,.reel,.artist,.tplpick button{background:#1b0d55}
 .dj .top .eyebrow{color:#fff}
 .dj .top button.ghost{border-color:rgba(255,255,255,.7)}
 .badge{background:#4a2aa8}
+/* Cartel de feria en «Programa tu música» */
+.cartel{display:block;width:auto;height:min(50vh,440px);max-width:100%;margin:0 auto 16px;border-radius:10px;box-shadow:0 10px 30px rgba(10,0,50,.45)}
+.guest .hero{padding-top:18px}
