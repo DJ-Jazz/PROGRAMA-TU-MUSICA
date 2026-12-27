@@ -1,12 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=58";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=58";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=58";
-import { makeIndex, matchSong } from "./coincide.js?v=58";
-import { saveDir, loadDir, allowed, copySongs } from "./copiar.js?v=58";
-import { makeQrPoster } from "./qr-poster.js?v=58";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=59";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=59";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=59";
+import { makeIndex, matchSong } from "./coincide.js?v=59";
+import { makeQrPoster } from "./qr-poster.js?v=59";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -54,101 +53,67 @@ onAuthStateChanged(auth, u => {
   }, () => { $("phPmsg").className = "msg err"; $("phPmsg").textContent = "No se pudieron leer las fotos. ¿Publicaste las reglas nuevas de Firestore?"; }));
   unsub.push(onSnapshot(doc(db, "settings", "reels"), s => { reelIds = (s.exists() && s.data().ids) || []; renderPhotos(); }, () => {}));
   tick = setInterval(render, 30000);
+  loadMusic(false);
 });
 
-// ---------- Mi música: chulo verde en las canciones que el DJ sí tiene ----------
-// Solo se leen los NOMBRES de los archivos y se guardan en este navegador; la música no se sube a ninguna parte.
-const MUSK = "ptc-musica", AUDIO = /\.(mp3|wav|flac|m4a|aiff?|aac|ogg|wma|mp4)$/i;
-let music = null, musIndex = null; const haveCache = new Map();
+// ---------- Mi música: el ayudante del computador da los nombres y copia ----------
+// ayudante-panel/ayudante.js corre en el computador del DJ (acceso directo «Panel DJ»). La música no se sube a ninguna parte.
+const AYUDA = "http://127.0.0.1:5199", MUSK = "ptc-musica2", SIN = "Abre el acceso directo «Panel DJ» del escritorio y toca el botón otra vez. Si Chrome pide permiso para conectarse a este dispositivo, toca «Permitir».";
+let music = null, musIndex = null, inFolder = new Set(); const haveCache = new Map(), chosen = new Map(); // chosen: versión que eligió el DJ
+["ptc-musica", "ptc-copiadas"].forEach(k => localStorage.removeItem(k)); try { indexedDB.deleteDatabase("ptc-carpetas"); } catch {} // versión anterior
 function setMusic(m) {
   music = m; musIndex = m ? makeIndex(m.files) : null; haveCache.clear();
-  $("musInfo").textContent = m ? `🎵 Comparando con ${m.files.length.toLocaleString("es-CO")} archivos de «${m.name}» · revisado el ${new Date(m.at).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : "Toca «Revisar mi música» y elige tu unidad AVC MUSIC para ver un chulo verde en las canciones que tienes.";
 }
 try { setMusic(JSON.parse(localStorage.getItem(MUSK))); } catch { setMusic(null); }
-function haveOf(r) { if (!haveCache.has(r.id)) haveCache.set(r.id, matchSong(musIndex, r.title, r.artist)); return haveCache.get(r.id); }
+const musSay = (t, k = "") => { $("musInfo").textContent = t; $("musInfo").className = "msg " + k; };
+async function ayuda(ruta, datos) { const q = await fetch(AYUDA + ruta, datos ? { method: "POST", body: JSON.stringify(datos) } : undefined); const o = await q.json(); if (o.carpeta) inFolder = new Set(o.carpeta); return o; }
+let connected = false;
+async function loadMusic(nuevo) { // true si el ayudante respondió con la lista
+  $("musBtn").disabled = true; musSay("Buscando tu música…");
+  try {
+    const o = await ayuda(nuevo ? "/lista?nuevo" : "/lista");
+    if (!o.files) { musSay("Conecta la unidad AVC MUSIC y toca «Actualizar mi música».", "err"); return connected = false; }
+    const m = { name: o.name, at: o.at, files: o.files }; try { localStorage.setItem(MUSK, JSON.stringify(m)); } catch {}
+    setMusic(m); musSay(`🎵 ${m.name} conectada · ${m.files.length.toLocaleString("es-CO")} canciones`, "ok"); return connected = true;
+  } catch { musSay(SIN, "err"); return connected = false; }
+  finally { $("musBtn").disabled = false; render(); }
+}
+$("musBtn").addEventListener("click", () => loadMusic(true));
+const base = p => p.split(/[\\/]/).pop();
+const isIn = r => !!musIndex && haveOf(r).level !== "no" && haveOf(r).files.some(p => inFolder.has(base(p)));
+function haveOf(r) { if (!haveCache.has(r.id)) { const h = matchSong(musIndex, r.title, r.artist), c = chosen.get(r.id); if (c && h.options && h.options.includes(c)) { h.file = c; h.files = [c]; } haveCache.set(r.id, h); } return haveCache.get(r.id); }
 function haveTag(r) {
   if (!musIndex) return null;
   const h = haveOf(r), d = el("div", "have " + h.level);
   d.appendChild(el("b", null, { si: "✓ La tienes", quiza: "? Revisar artista", no: "✕ No la encontré" }[h.level]));
-  const base = p => p.split(/[\\/]/).pop();
   if (h.options && h.options.length > 1) { // varias versiones con ese título: el DJ elige cuál agregar
     const sel = el("select", "havesel"); sel.setAttribute("aria-label", "Elegir versión de " + r.title);
     h.options.forEach(p => { const o = el("option", null, base(p)); o.value = p; sel.appendChild(o); });
-    sel.value = h.file; sel.addEventListener("change", () => { h.file = sel.value; h.files = [sel.value]; inFolder.delete(r.id); cpNote.delete(r.id); render(); });
+    sel.value = h.file; sel.addEventListener("change", () => { chosen.set(r.id, sel.value); haveCache.delete(r.id); cpNote.delete(r.id); render(); });
     d.appendChild(sel);
   } else if (h.file) { d.append(" " + base(h.file)); d.title = h.file; }
   return d;
 }
-function saveMusic(name, files) {
-  files = files.filter(f => AUDIO.test(f) && !/(^|[\\/])\._/.test(f));
-  if (!files.length) { $("musInfo").textContent = "No encontré música en esa carpeta. Elige otra."; return; }
-  const m = { name, at: Date.now(), files };
-  let kept = true; try { localStorage.setItem(MUSK, JSON.stringify(m)); } catch { kept = false; }
-  setMusic(m); render();
-  if (!kept) $("musInfo").textContent += " (no se pudo guardar: al recargar tendrás que elegirla otra vez)";
-}
-async function walk(dir, path, out) {
-  try {
-    for await (const [n, h] of dir.entries()) {
-      if (h.kind === "directory") await walk(h, path + n + "/", out);
-      else { out.push(path + n); if (out.length % 500 === 0) $("musInfo").textContent = `Leyendo nombres… ${out.length} archivos`; }
-    }
-  } catch { /* carpeta del sistema sin permiso: se salta */ }
-}
-async function pickMusic() { // true si se leyó la unidad
-  if (!window.showDirectoryPicker) { $("musPick").click(); return false; }
-  let dir; try { dir = await showDirectoryPicker({ id: "musica", mode: "read" }); }
-  catch { $("musAlt").hidden = false; return false; } // cancelado, o el navegador no permite elegir la unidad completa
-  $("musAlt").hidden = true; srcDir = dir; saveDir("musica", dir);
-  $("musBtn").disabled = true; const out = [];
-  try { await walk(dir, "", out); saveMusic(dir.name && dir.name !== "\\" ? dir.name : "tu unidad", out); } finally { $("musBtn").disabled = false; }
-  return !!musIndex;
-}
-$("musBtn").addEventListener("click", pickMusic);
-$("musPick").addEventListener("change", e => {
-  const list = [...e.target.files], fs = list.map(f => f.webkitRelativePath || f.name); e.target.value = "";
-  if (!fs.length) return;
-  $("musAlt").hidden = true; srcDir = new Map(list.map((f, i) => [fs[i], f]));
-  saveMusic(fs[0].split("/")[0] || "tu unidad", fs);
-});
-$("musAlt").addEventListener("click", () => $("musPick").click());
-
 // ---------- Copiar a la carpeta: las verdes y las amarillas (todas menos las descartadas) ----------
-let srcDir = null, dstDir = null;
 const cpSay = (t, k = "") => { $("cpInfo").textContent = t; $("cpInfo").className = "msg " + k; };
-async function pickDst() { dstDir = await showDirectoryPicker({ id: "desfile", mode: "readwrite", startIn: "documents" }); await saveDir("destino", dstDir); }
-const CPK = "ptc-copiadas", cpNote = new Map(); let cpBusy = false, inFolder = new Set();
-try { inFolder = new Set(JSON.parse(localStorage.getItem(CPK) || "[]")); } catch {}
+const cpNote = new Map(); let cpBusy = false;
 async function copyRows(list, tell) {
   if (cpBusy) return;
-  if (!window.showDirectoryPicker) return tell("Para copiar, abre este panel en Chrome o Edge en el computador.", "err");
   cpBusy = true; $("cpBtn").disabled = true;
   try {
-    if (!musIndex) {
-      tell("Elige tu unidad AVC MUSIC (solo la primera vez)…");
-      if (!await pickMusic()) return tell("Falta elegir la unidad. Si el navegador no te dejó, usa «Elegir la unidad de otra forma», arriba de la lista.", "err");
-    }
-    const rows = list.map(r => ({ r, h: haveOf(r) })), miss = rows.filter(x => x.h.level === "no").map(x => x.r.title);
-    const songs = rows.filter(x => x.h.level !== "no").map(x => ({ id: x.r.id, title: x.r.title, files: x.h.files }));
-    if (!songs.length) return tell(list.length === 1 ? "No la encontré en tu unidad." : "No hay canciones para copiar.", "err");
-    srcDir = srcDir || await loadDir("musica");
-    if (!srcDir) { tell("Elige de nuevo tu unidad AVC MUSIC…"); if (!await pickMusic()) return tell("Falta elegir la unidad AVC MUSIC.", "err"); }
-    if (!(srcDir instanceof Map) && !await allowed(srcDir, "read")) return tell("Falta tu permiso para leer la unidad. Toca el botón otra vez y acepta.", "err");
-    dstDir = dstDir || await loadDir("destino");
-    if (!dstDir) { tell("Elige la carpeta donde quieres las copias (MUSIC DESFILE AUTOS CLASICOS)."); await pickDst(); }
-    if (!await allowed(dstDir, "readwrite")) return tell("Falta tu permiso para guardar en la carpeta. Toca el botón otra vez y acepta.", "err");
-    try { await dstDir.values().next(); } catch { dstDir = null; await saveDir("destino", null); return tell("No encuentro la carpeta de destino. Toca el botón para elegirla de nuevo.", "err"); }
-    const o = await copySongs(songs, srcDir, dstDir, (i, n, t) => tell(`Copiando${n > 1 ? ` ${i} de ${n}` : ""}: ${t}…`));
-    songs.forEach(x => { if (o.failed.includes(x.title)) inFolder.delete(x.id); else inFolder.add(x.id); });
-    try { localStorage.setItem(CPK, JSON.stringify([...inFolder])); } catch {}
-    if (list.length === 1) return o.failed.length ? tell("No se pudo copiar. Revisa que la unidad esté conectada.", "err") : tell(o.had.length ? `Ya estaba en «${dstDir.name}»` : `Copiada a «${dstDir.name}»`, "ok");
-    const p = [`📁 «${dstDir.name}»: ${o.copied.length} ${o.copied.length === 1 ? "copiada" : "copiadas"}${o.copied.length ? " (" + o.copied.join(", ") + ")" : ""}`];
-    if (o.had.length) p.push(`${o.had.length} ya ${o.had.length === 1 ? "estaba" : "estaban"}`);
+    tell("Copiando…");
+    if (!connected && !await loadMusic(false)) return tell($("musInfo").textContent, "err");
+    const has = list.filter(r => haveOf(r).level !== "no"), miss = list.filter(r => haveOf(r).level === "no").map(r => r.title);
+    if (!has.length) return tell(list.length === 1 ? "No la encontré en AVC MUSIC." : "No hay canciones para copiar.", "err");
+    let o; try { o = await ayuda("/copiar", { canciones: has.map(r => ({ id: r.id, files: haveOf(r).files })) }); } catch { connected = false; return tell(SIN, "err"); }
+    if (!o.res) { connected = false; return tell("Conecta la unidad AVC MUSIC y toca el botón otra vez.", "err"); }
+    const by = k => has.filter(r => o.res[r.id] === k).map(r => r.title), ok = by("copiada"), had = by("estaba"), bad = by("fallo");
+    if (list.length === 1) return bad.length ? tell("No se pudo copiar. Toca «Actualizar mi música» e intenta de nuevo.", "err") : tell(had.length ? "Ya estaba en la carpeta" : "Copiada a la carpeta del desfile", "ok");
+    const p = [`📁 ${ok.length} ${ok.length === 1 ? "copiada" : "copiadas"}${ok.length ? " (" + ok.join(", ") + ")" : ""}`];
+    if (had.length) p.push(`${had.length} ya ${had.length === 1 ? "estaba" : "estaban"}`);
     if (miss.length) p.push(`sin encontrar: ${miss.join(", ")}`);
-    if (o.failed.length) p.push(`no se pudo copiar: ${o.failed.join(", ")}. Revisa que la unidad esté conectada`);
-    tell(p.join(" · "), o.failed.length ? "err" : "ok");
-  } catch (e) {
-    tell(e.name === "AbortError" ? "Copia cancelada: no elegiste carpeta." : e.name === "SecurityError" || e.name === "NotAllowedError" ? "Unidad lista. Toca el botón una vez más para elegir la carpeta." : "No se pudo copiar. Revisa que la unidad esté conectada e intenta de nuevo.", "err");
+    if (bad.length) p.push(`no se pudo copiar: ${bad.join(", ")}`);
+    tell(p.join(" · "), bad.length ? "err" : "ok");
   } finally { cpBusy = false; $("cpBtn").disabled = false; render(); }
 }
 $("cpBtn").addEventListener("click", () => copyRows(all.filter(r => r.status !== "discarded"), cpSay));
@@ -199,7 +164,7 @@ function render() {
       sp.type = "button"; sp.dataset.jam = r.id; acts.appendChild(sp);
     }
     if (r.status !== "discarded" && (!musIndex || haveOf(r).level !== "no")) {
-      const fb = el("button", "ghost cpbtn" + (inFolder.has(r.id) ? " done" : ""), inFolder.has(r.id) ? "✓ En la carpeta" : "📁 A la carpeta");
+      const fb = el("button", "ghost cpbtn" + (isIn(r) ? " done" : ""), isIn(r) ? "✓ En la carpeta" : "📁 A la carpeta");
       fb.type = "button"; fb.dataset.cp = r.id; fb.disabled = cpBusy; acts.appendChild(fb);
     }
     ACTS[r.status].filter(([st]) => !(st === "played" && spEnabled())).forEach(([st, label], i) => {
@@ -332,7 +297,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=58")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=59")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
