@@ -28,3 +28,4 @@ input,select,.search input,.reel,.artist,.tplpick button{background:#1b0d55}
 .cpnote.ok{color:#7df0a6}
 .cpnote.err{color:#ffd21f}
 @media(min-width:700px){.dj .acts{max-width:480px}}
+.havesel{display:block;width:100%;max-width:420px;margin-top:6px;padding:8px 10px;font-size:13px}

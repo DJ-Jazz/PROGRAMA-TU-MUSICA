@@ -25,7 +25,7 @@ function find(words, list) { // posición donde aparece la frase completa, o -1
 export function makeIndex(paths) {
   return paths.map(p => {
     const parts = p.split(/[\\/]/), base = parts.pop().replace(/\.[a-z0-9]{2,4}$/i, "");
-    return { p, name: base, t: toks(base.replace(/^\s*\d{1,3}\s*[.\-_ ]\s*/, "")), dir: toks(parts.slice(-2).join(" ")), segs: base.replace(/^\s*\d{1,3}\s*[.\-_ ]\s*/, "").split(/\s*[-–_]\s+|\s+[-–_]\s*/).map(x => toks(clean(x)).join(" ")), odd: ODD.test(strip(p)) };
+    return { p, name: base, t: toks(base.replace(/^\s*\d{1,3}\s*[.\-_ ]\s*/, "")), dir: toks(parts.slice(-2).join(" ")), segs: base.replace(/^\s*\d{1,3}\s*[.\-_ ]\s*/, "").split(/\s*[-–_]\s+|\s+[-–_]\s*/).map(x => toks(clean(x).replace(/[([].*$/, "")).join(" ")), odd: ODD.test(strip(p)) };
   });
 }
 export function matchSong(index, title, artist) {
@@ -51,13 +51,21 @@ export function matchSong(index, title, artist) {
     const loose = tt.length === 1 && f.segs.length > 1 && !f.segs.includes(phrase);
     if (byName === 1 || byDir) s = f.odd || loose ? 45 : 100;
     else if (byName && !f.odd && !loose) s = 60;
-    else if (!extra && !f.odd) s = 50;                       // el archivo solo trae el título
-    else if (!f.odd && (tt.length >= 3 || (tt.length === 2 && f.segs.includes(phrase)))) s = 40; // mismo título, otro artista en el nombre
-    else continue;
+    else {
+      // Mismo título con otro artista: también se ofrece, para que el DJ decida
+      const sameTitle = f.segs.includes(phrase) || tt.length >= 3 || (f.segs.length === 1 && (i === 0 || (tt.length === 2 && i + tt.length === f.t.length)));
+      if (!sameTitle) continue;
+      s = f.odd ? 30 : !extra ? 50 : 40;
+    }
     s -= Math.min(extra, 15) * .5; if (/remix|mix\b|version/.test(strip(f.name))) s -= 3;
     hits.push({ s, f });
   }
   if (!hits.length) return { level: "no", file: "", files: [] };
-  const top = hits.reduce((m, h) => h.s > m.s ? h : m); // files: las copias igual de buenas
-  return { level: top.s >= 80 ? "si" : "quiza", file: top.f.p, files: hits.filter(h => h.s >= top.s - 1).map(h => h.f.p) };
+  hits.sort((a, b) => b.s - a.s);
+  const top = hits[0];
+  // Segura: files son las copias igual de buenas (se copia la mejor). Dudosa: options son las versiones para elegir.
+  if (top.s >= 80) return { level: "si", file: top.f.p, files: hits.filter(h => h.s >= top.s - 1).map(h => h.f.p) };
+  const seen = new Set(), options = [];
+  for (const h of hits) { const k = h.f.t.join(" "); if (!seen.has(k) && options.length < 12) { seen.add(k); options.push(h.f.p); } }
+  return { level: "quiza", file: top.f.p, files: [top.f.p], options };
 }

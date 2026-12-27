@@ -1,12 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, query, orderBy, onSnapshot, doc, updateDoc, setDoc, writeBatch, getDocs, getDoc, serverTimestamp, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=57";
-import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=57";
-import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=57";
-import { makeIndex, matchSong } from "./coincide.js?v=57";
-import { saveDir, loadDir, allowed, copySongs } from "./copiar.js?v=57";
-import { makeQrPoster } from "./qr-poster.js?v=57";
+import { firebaseConfig, EVENT_NAME, REEL_SIZE, PLAYLIST_ORDERS, PLAYLIST_MOVES, QR_URL } from "./config.js?v=58";
+import { spEnabled, spConnected, spConnect, spDisconnect, spHandleRedirect, spQueue, spCanCovers, spSetCovers, spReorder, spMove } from "./spotify.js?v=58";
+import { togglePreview, stopPreview, adoptPreview, warmPreview } from "./preview.js?v=58";
+import { makeIndex, matchSong } from "./coincide.js?v=58";
+import { saveDir, loadDir, allowed, copySongs } from "./copiar.js?v=58";
+import { makeQrPoster } from "./qr-poster.js?v=58";
 
 const $ = id => document.getElementById(id);
 $("ev").textContent = EVENT_NAME;
@@ -69,8 +69,14 @@ function haveOf(r) { if (!haveCache.has(r.id)) haveCache.set(r.id, matchSong(mus
 function haveTag(r) {
   if (!musIndex) return null;
   const h = haveOf(r), d = el("div", "have " + h.level);
-  d.appendChild(el("b", null, { si: "✓ La tienes", quiza: "? Revisar", no: "✕ No la encontré" }[h.level]));
-  if (h.file) { d.append(" " + h.file.split(/[\\/]/).pop()); d.title = h.file; }
+  d.appendChild(el("b", null, { si: "✓ La tienes", quiza: "? Revisar artista", no: "✕ No la encontré" }[h.level]));
+  const base = p => p.split(/[\\/]/).pop();
+  if (h.options && h.options.length > 1) { // varias versiones con ese título: el DJ elige cuál agregar
+    const sel = el("select", "havesel"); sel.setAttribute("aria-label", "Elegir versión de " + r.title);
+    h.options.forEach(p => { const o = el("option", null, base(p)); o.value = p; sel.appendChild(o); });
+    sel.value = h.file; sel.addEventListener("change", () => { h.file = sel.value; h.files = [sel.value]; inFolder.delete(r.id); cpNote.delete(r.id); render(); });
+    d.appendChild(sel);
+  } else if (h.file) { d.append(" " + base(h.file)); d.title = h.file; }
   return d;
 }
 function saveMusic(name, files) {
@@ -188,7 +194,6 @@ function render() {
     if (cpNote.has(r.id)) { const n = cpNote.get(r.id); box.appendChild(el("div", "cpnote " + n.k, n.t)); }
     const acts = el("div", "acts");
     if (r.status !== "discarded") { const pv = el("button", "pvbtn", "▶ Escuchar"); pv.type = "button"; pv.dataset.pv = r.id; adoptPreview(r.id, pv); if (r.status === "pending" || r.status === "later") warmPreview(r.title, r.artist); acts.appendChild(pv); }
-    const cp = el("button", "ghost", "Copiar nombre"); cp.type = "button"; cp.dataset.copy = `${r.title} ${r.artist}`; acts.appendChild(cp);
     if (spEnabled() && (r.status === "pending" || r.status === "later")) {
       const sp = el("button", "spbtn" + (r.jam ? " done" : ""), r.jam ? "✓ En el Jam" : "Enviar al Jam");
       sp.type = "button"; sp.dataset.jam = r.id; acts.appendChild(sp);
@@ -206,10 +211,6 @@ function render() {
 
 $("list").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.copy) {
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copiado ✓"; setTimeout(() => b.textContent = "Copiar nombre", 1500); } catch {}
-    return;
-  }
   if (b.dataset.pv) { const r = all.find(x => x.id === b.dataset.pv); if (r) togglePreview(b, r.title, r.artist, (t, ok) => say(t, ok), r.id); return; }
   if (b.dataset.cp) { const r = all.find(x => x.id === b.dataset.cp); if (r) copyRows([r], (t, k = "") => { cpNote.set(r.id, { t, k }); render(); }); return; }
   if (b.dataset.jam) { stopPreview(); sendToJam(b); return; }
@@ -331,7 +332,7 @@ async function runCovers() {
   const b = $("coverBtn"); b.disabled = true;
   try {
     say("Preparando la portada…", true);
-    const blob = await (await fetch("caratula-fiesta.jpg?v=57")).blob();
+    const blob = await (await fetch("caratula-fiesta.jpg?v=58")).blob();
     const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = ko; fr.readAsDataURL(blob); });
     const { done, failed } = await spSetCovers(COVER_MATCH, b64, (name, i, n) => say(`Cambiando portada ${i} de ${n}: ${name}…`, true));
     if (!done.length && !failed.length) say("No encontré playlists tuyas que empiecen por «Party Exten» o «Fiesta Cali».");
